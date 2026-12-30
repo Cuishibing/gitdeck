@@ -1,0 +1,927 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  GitCompareArrows,
+  GitBranch,
+  GitMerge,
+  GitBranchPlus,
+  ArrowDown,
+  ArrowUp,
+  CloudDownload,
+  RefreshCw,
+  Settings,
+  Sun,
+  Moon,
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  PanelLeft,
+  History as HistoryIcon,
+  Files,
+  Plus,
+  Check,
+  Archive,
+  ArchiveRestore,
+  Cloud,
+  Tag,
+  Ellipsis,
+  Trash2,
+  Copy,
+  Clock3,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  FolderGit2,
+  Home,
+} from 'lucide-react'
+import { Context, useApp, request, useData, Item, Pop, Modal, IconButton, CopyButton } from './ui'
+import History from './History'
+import { RefSearch, matchingRefs } from './RefSearch'
+import { Changes, DiffModal, WORKTREE } from './Changes'
+import './style.css'
+
+function Toolbar() {
+  const { repo: r, active, dialog, refresh, act, busy, openRepo, recent } = useApp()
+  return (
+    <header>
+      <div className="brand">
+        <img src="/logo.svg" width="30" />
+        GitDeck
+      </div>
+      <i className="divider" />
+      <Pop
+        className="repo-pick"
+        disabled={busy}
+        label="切换仓库"
+        title={r.dir}
+        trigger={
+          <>
+            <FolderOpen size={18} />
+            <strong className="ellipsis">{r.name}</strong>
+            <ChevronDown size={14} />
+          </>
+        }
+      >
+        <Item label="打开本地仓库" icon={FolderOpen} onClick={() => dialog({ type: 'open' })} />
+        <Item
+          label="初始化仓库"
+          icon={FolderPlus}
+          onClick={() => dialog({ type: 'open', init: true })}
+        />
+        <hr />
+        <div className="subhead">最近打开</div>
+        {recent.recent.map((dir) => (
+          <Item
+            key={dir}
+            label={dir.split('/').pop()}
+            icon={FolderGit2}
+            title={dir}
+            onClick={() => openRepo(dir)}
+          >
+            {dir === r.dir && <Check size={15} />}
+          </Item>
+        ))}
+        {!recent.recent.includes(recent.demo) && (
+          <Item label="示例仓库" icon={FolderGit2} onClick={() => openRepo(recent.demo)} />
+        )}
+      </Pop>
+      <i className="divider" />
+      <nav>
+        <button
+          title="获取远程更新 (Fetch)"
+          disabled={!r.remotes.length || busy}
+          onClick={() => act({ op: 'fetch' }, '已获取远程更新')}
+        >
+          <CloudDownload />
+          获取
+        </button>
+        <button
+          title="仅快进拉取 (Pull)"
+          disabled={!active?.upstream || busy}
+          onClick={() =>
+            dialog({
+              op: 'pull',
+              title: '拉取更新',
+              text: '从 ' + active.upstream + ' 拉取到 ' + r.current + '。分支出现分叉时会停止。',
+              ok: '拉取',
+            })
+          }
+        >
+          <ArrowDown />
+          拉取
+        </button>
+        <button
+          title="推送 (Push)"
+          disabled={!r.remotes.length || !r.head || !r.current || busy}
+          onClick={() => dialog({ op: 'push', title: '推送分支', ok: '推送' })}
+        >
+          <ArrowUp />
+          推送
+          {active?.track?.match(/ahead (\d+)/) && (
+            <span className="ahead">{active.track.match(/ahead (\d+)/)[1]}</span>
+          )}
+        </button>
+        <i className="divider" />
+        <button onClick={() => dialog({ op: 'branch', title: '新建分支' })} disabled={!r.head}>
+          <GitBranchPlus />
+          新建分支
+        </button>
+        <button
+          onClick={() => dialog({ op: 'stash', title: '贮藏更改', ok: '贮藏' })}
+          disabled={!r.changes.length || !r.head}
+        >
+          <Archive />
+          贮藏
+        </button>
+      </nav>
+      <span className="grow" />
+      <IconButton
+        icon={RefreshCw}
+        size={17}
+        label="刷新仓库 (⌘R)"
+        className={busy ? 'rotate' : ''}
+        onClick={refresh}
+        disabled={busy}
+      />
+      <IconButton icon={Settings} size={18} label="设置" onClick={() => dialog({ type: 'settings' })} />
+    </header>
+  )
+}
+function Section({ title, children, count, extra, search = '' }) {
+  const [expanded, set] = useState(true)
+  const [foldedInSearch, setFoldedInSearch] = useState(false)
+  useEffect(() => setFoldedInSearch(false), [search])
+  if (search && !count) return null
+  const open = search ? !foldedInSearch : expanded
+  const Arrow = open ? ChevronDown : ChevronRight
+  return (
+    <section className="section">
+      <div className="section-title row">
+        <button aria-expanded={open} onClick={() => (search ? setFoldedInSearch(open) : set(!open))}>
+          <Arrow size={14} />
+          {title}
+          <small>{count}</small>
+        </button>
+        {extra}
+      </div>
+      {open && children}
+    </section>
+  )
+}
+function Sidebar() {
+  const { repo: r, view, switchView, dialog, filter, branch, setStash, notify, compare, busy } = useApp()
+  const [refQuery, setRefQuery] = useState('')
+  const search = refQuery.trim()
+  const matched = matchingRefs(r.refs, refQuery)
+  const local = matched
+    .filter((x) => x.kind === 'heads')
+    .sort((a, b) => Number(b.name === r.current) - Number(a.name === r.current))
+  const tags = matched.filter((x) => x.kind === 'tags').reverse()
+  const remote = matched.filter((x) => x.kind === 'remotes')
+  const [menu, setMenu] = useState(null)
+  const [closed, setClosed] = useState({})
+  const [searchClosed, setSearchClosed] = useState({})
+  const folded = search ? searchClosed : closed
+  function branchRow(b) {
+    const current = b.kind === 'heads' && r.current === b.name
+    const tracking = b.kind === 'remotes'
+    const Icon = b.kind === 'tags' ? Tag : GitBranch
+    return (
+      <div
+        className={
+          'branch row ' +
+          (current ? 'current ' : '') +
+          (view === 'history' && branch === b.full ? 'filter-selected' : '')
+        }
+        key={b.full}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setMenu(b.full)
+        }}
+      >
+        <button
+          title={b.name + (b.upstream ? ' → ' + b.upstream : '') + ' · 点击筛选提交，右键操作分支'}
+          onClick={() => filter(b.full)}
+        >
+          <Icon size={15} />
+          <span className="ellipsis">{tracking ? b.name.slice(b.name.indexOf('/') + 1) : b.name}</span>
+          {current && <Check className="current-check" size={15} />}
+        </button>
+        <div className={'context ' + (menu === b.full ? 'force' : '')}>
+          <Pop
+            label={b.name + ' 操作'}
+            className="icon"
+            align="branch-menu"
+            trigger={<Ellipsis size={16} />}
+          >
+            {b.kind !== 'tags' && !current && (
+              <Item
+                icon={GitBranch}
+                label="切换到此分支"
+                onClick={() =>
+                  dialog({
+                    op: tracking ? 'track' : 'switch',
+                    name: b.name,
+                    title: '切换分支',
+                    text: '切换到 ' + b.name + (tracking ? ' 并建立本地跟踪分支。' : '。'),
+                    ok: '切换',
+                  })
+                }
+              />
+            )}
+            <Item icon={HistoryIcon} label="查看提交历史" onClick={() => filter(b.full)} />
+            <Item
+              icon={GitBranchPlus}
+              label="从这里新建分支"
+              onClick={() => dialog({ op: 'branch', title: '新建分支', id: b.id, from: b.name })}
+            />
+            {!current && r.head && (
+              <Item
+                icon={GitCompareArrows}
+                label="与当前分支比较"
+                onClick={() =>
+                  compare(r.refs.find((x) => x.kind === 'heads' && x.name === r.current) || r.head, b)
+                }
+              />
+            )}
+            {b.kind !== 'tags' && (
+              <Item icon={Files} label="与当前工作区比较" onClick={() => compare(b, WORKTREE)} />
+            )}
+            {!current && r.current && (
+              <Item
+                icon={GitMerge}
+                label={'合并到 ' + r.current}
+                onClick={() =>
+                  dialog({
+                    op: 'merge',
+                    id: b.id,
+                    title: '合并分支',
+                    text: '将 ' + b.name + ' 合并到当前分支 ' + r.current + '。',
+                    ok: '合并',
+                  })
+                }
+              />
+            )}
+            <Item
+              icon={Copy}
+              label="复制名称"
+              onClick={() => navigator.clipboard.writeText(b.name).then(() => notify('已复制名称'))}
+            />
+            {!current && b.kind === 'heads' && (
+              <Item
+                danger
+                icon={Trash2}
+                label="删除分支"
+                onClick={() =>
+                  dialog({
+                    op: 'delete',
+                    title: '删除分支',
+                    name: b.name,
+                    text: '删除本地分支 ' + b.name + '？仅允许删除 Git 判定已合并的分支。',
+                    ok: '删除',
+                    danger: true,
+                  })
+                }
+              />
+            )}
+          </Pop>
+        </div>
+      </div>
+    )
+  }
+  useEffect(() => {
+    if (menu) {
+      const row = [...document.querySelectorAll('.context.force>.pop>button')][0]
+      if (row && !row.classList.contains('opened')) row.click()
+      setMenu(null)
+    }
+  }, [menu])
+  return (
+    <aside>
+      <div className="side-scroll">
+        <div className="workspace">
+          <div className="subhead">工作区</div>
+          <button className={view === 'changes' ? 'selected' : ''} onClick={() => switchView('changes')}>
+            <Files size={17} />
+            本地更改<span className="count">{r.changes.length}</span>
+          </button>
+          <button className={view === 'history' ? 'selected' : ''} onClick={() => filter('')}>
+            <HistoryIcon size={17} />
+            提交历史
+          </button>
+        </div>
+        <div className="sidebar-search">
+          <RefSearch
+            value={refQuery}
+            onChange={(value) => {
+              setRefQuery(value)
+              setSearchClosed({})
+            }}
+          />
+        </div>
+        {search && !matched.length && <div className="ref-empty">没有匹配的分支或标签</div>}
+        <Section
+          search={search}
+          title="本地分支"
+          count={local.length}
+          extra={
+            <IconButton
+              label="创建本地分支"
+              icon={Plus}
+              onClick={() => dialog({ op: 'branch', title: '新建分支' })}
+              disabled={!r.head}
+            />
+          }
+        >
+          {local.map(branchRow)}
+        </Section>
+        <Section search={search} title="远程分支" count={remote.length}>
+          {r.remotes.map((name) => {
+            const children = remote.filter((b) => b.name.startsWith(name + '/'))
+            if (search && !children.length) return null
+            return (
+              <div className="remote" key={name}>
+                <button
+                  onClick={() =>
+                    (search ? setSearchClosed : setClosed)({ ...folded, [name]: !folded[name] })
+                  }
+                >
+                  {folded[name] ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                  <Cloud size={16} />
+                  {name}
+                </button>
+                {!folded[name] && children.map(branchRow)}
+              </div>
+            )
+          })}
+        </Section>
+        <Section search={search} title="标签" count={tags.length}>
+          {tags.map(branchRow)}
+        </Section>
+        <Section title="贮藏" count={r.stashes.length}>
+          {r.stashes.map((s) => (
+            <button key={s.id + s.index} className="stash" title={s.name} onClick={() => setStash(s)}>
+              <Archive size={15} />
+              <span className="ellipsis">{s.name.replace(/^On [^:]+: /, '')}</span>
+            </button>
+          ))}
+        </Section>
+      </div>
+      <button className="open-repo" disabled={busy} onClick={() => dialog({ type: 'open' })}>
+        <FolderOpen size={16} />
+        打开仓库<span className="key">⌘ O</span>
+      </button>
+    </aside>
+  )
+}
+function RepoPicker({ init = false }) {
+  const { recent, openRepo, close, busy } = useApp()
+  const [dir, setDir] = useState(recent.home)
+  const [path, setPath] = useState('')
+  const [error, setError] = useState('')
+  const [initializing, setInit] = useState(init)
+  const [confirm, setConfirm] = useState(false)
+  const { data, error: err } = useData('browse', { dir })
+  function goto(next) {
+    setPath(next)
+    setDir(next)
+    setError('')
+    setConfirm(false)
+  }
+  async function submit(e) {
+    e.preventDefault()
+    const target = path || dir
+    try {
+      if (initializing) {
+        if (!confirm) return setConfirm(true)
+        await request('init', { dir: target })
+      }
+      await openRepo(target, true)
+    } catch (e) {
+      setError(e.message)
+      setConfirm(false)
+    }
+  }
+  return (
+    <Modal width={580} title={initializing ? '初始化仓库' : '打开本地仓库'} close={close}>
+      <form onSubmit={submit}>
+        <div className="row field">
+          <input
+            autoFocus
+            placeholder="输入本地项目的完整路径"
+            value={path}
+            onChange={(e) => {
+              setPath(e.target.value)
+              setConfirm(false)
+            }}
+          />
+          <button type="button" className="secondary" onClick={() => goto(path || dir)}>
+            前往
+          </button>
+        </div>
+        <div className="row browse-head">
+          <IconButton type="button" label="个人目录" icon={Home} onClick={() => goto(recent.home)} />
+          <IconButton
+            type="button"
+            label="上级目录"
+            icon={ArrowUp}
+            onClick={() => goto(data.parent)}
+            disabled={!data}
+          />
+          <code className="ellipsis">{dir}</code>
+        </div>
+        <div className="browser">
+          {err ? (
+            <p>{err}</p>
+          ) : (
+            data?.files.map((f) => (
+              <Item type="button" key={f.path} label={f.name} icon={Folder} onClick={() => goto(f.path)}>
+                <ChevronRight size={14} />
+              </Item>
+            ))
+          )}
+          {!data?.files.length && !err && <p>没有子文件夹</p>}
+        </div>
+        <p className="muted">仅打开你信任的项目。Git 操作会使用本机配置和仓库钩子。</p>
+        {confirm && <p>确定在 {path || dir} 创建 .git 目录？</p>}
+        {error && <p className="danger">{error}</p>}
+        <div className="actions">
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setInit(!initializing)
+              setConfirm(false)
+              setError('')
+            }}
+          >
+            {initializing ? '打开已有仓库' : '初始化新仓库'}
+          </button>
+          <span className="grow" />
+          <button type="button" className="secondary" onClick={close}>
+            取消
+          </button>
+          <button className="primary" disabled={busy}>
+            {initializing ? (confirm ? '确认初始化' : '初始化') : '打开仓库'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+function Dialog({ d }) {
+  const { repo: r, close, act, active, busy, settings, configure, quit } = useApp()
+  const [input, setInput] = useState('')
+  const [remote, setRemote] = useState(
+    r?.remotes.find((x) => active?.upstream?.startsWith(x + '/')) || r?.remotes[0]
+  )
+  const [target, setTarget] = useState(active?.upstream?.slice(remote?.length + 1) || r?.current)
+  const [error, setError] = useState('')
+  if (d.type === 'open') return <RepoPicker init={d.init} />
+  if (d.type === 'settings')
+    return (
+      <Modal title="设置" close={close}>
+        <div className="theme-row row">
+          <strong>界面主题</strong>
+          <div className="theme-options" role="group" aria-label="界面主题">
+            <button aria-pressed={settings.theme === 'dark'} onClick={() => configure('theme', 'dark')}>
+              <Moon size={15} />
+              暗色
+            </button>
+            <button
+              aria-pressed={settings.theme === 'light'}
+              onClick={() => configure('theme', 'light')}
+            >
+              <Sun size={15} />
+              明亮
+            </button>
+          </div>
+        </div>
+        <hr />
+        <p className="muted">当前仓库</p>
+        <div className="row">
+          <code className="break">{r.dir}</code>
+          <CopyButton label="复制路径" value={r.dir} />
+        </div>
+        <hr />
+        {Object.entries({
+          compact: '紧凑显示提交历史',
+          auto: '返回窗口时自动刷新',
+          flat: '以列表显示变更文件',
+          unified: '使用统一差异视图',
+        }).map(([key, label]) => (
+          <label key={key} className="option">
+            {label}
+            <input
+              type="checkbox"
+              checked={!!settings[key]}
+              onChange={() => configure(key, !settings[key])}
+            />
+          </label>
+        ))}
+        <hr />
+        <p className="muted">
+          GitDeck 1.0.0 · {r.version}
+          <br />
+          仅在本机运行，使用系统 Git 身份和凭据。
+        </p>
+        <p className="muted">
+          ⌘ O 打开仓库　 ⌘ F 搜索提交　 ⌘ ↵ 提交
+          <br />
+          按住 Shift 点击另一条提交，比较两次提交之间的变化。
+        </p>
+        <div className="actions">
+          <button
+            className="secondary"
+            onClick={() => {
+              if (window.confirm('停止本机 GitDeck 服务？所有已打开的 GitDeck 窗口都将断开连接。'))
+                quit()
+            }}
+          >
+            停止本地服务
+          </button>
+        </div>
+      </Modal>
+    )
+  const named = ['branch', 'tag'].includes(d.op)
+  const submit = async (e) => {
+    e.preventDefault()
+    const params = {
+      op: d.op,
+      id: d.id,
+      paths: d.paths,
+      index: d.index,
+      name: named ? input.trim() : d.name,
+      message: input,
+    }
+    if (d.op === 'push') Object.assign(params, { remote, name: r.current, destination: target })
+    await act(params, d.title + '成功', setError)
+  }
+  return (
+    <Modal title={d.title} close={() => !busy && close()}>
+      <form onSubmit={submit}>
+        {d.text && <p className="break">{d.text}</p>}
+        {named && (
+          <>
+            <p>
+              基于 <strong>{d.from || d.id?.slice(0, 8) || r.current || r.head.slice(0, 8)}</strong>{' '}
+              {d.op === 'branch' ? '创建并切换到新分支' : '创建标签'}
+            </p>
+            <input
+              autoFocus
+              required
+              placeholder={d.op === 'branch' ? '分支名称，例如 feature/login' : '标签名称，例如 v1.0.0'}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+            />
+          </>
+        )}
+        {d.op === 'stash' && (
+          <>
+            <p>贮藏已暂存、未暂存及未跟踪的文件，并清理工作区。</p>
+            <input
+              autoFocus
+              placeholder="贮藏说明（可选）"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+            />
+          </>
+        )}
+        {d.op === 'push' && (
+          <>
+            <p>
+              将本地分支 <strong>{r.current}</strong> 推送到以下远程分支并建立跟踪关系。
+            </p>
+            <div className="push-fields">
+              <label>
+                远程仓库
+                <select title={remote} value={remote} onChange={(e) => setRemote(e.target.value)}>
+                  {r.remotes.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                目标分支
+                <input required value={target} onChange={(e) => setTarget(e.target.value)} />
+              </label>
+            </div>
+          </>
+        )}
+        {error && <pre className="danger">{error}</pre>}
+        <div className="actions">
+          <button type="button" className="secondary" disabled={busy} onClick={close}>
+            取消
+          </button>
+          <button
+            className={d.danger ? 'destructive' : 'primary'}
+            disabled={busy || (named && !input.trim())}
+          >
+            {busy ? '正在执行…' : d.ok || (d.op === 'branch' ? '创建并切换' : '创建')}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+function App() {
+  const [stopped, setStopped] = useState(false)
+  const [repo, setRepo] = useState(null),
+    [recent, setRecent] = useState({})
+  const [view, setView] = useState('history'),
+    [branch, setBranch] = useState(''),
+    [revision, setRevision] = useState(0)
+  const [busy, setBusy] = useState(false),
+    [d, dialog] = useState(null),
+    [toast, setToast] = useState(null)
+  const [stash, setStash] = useState(null),
+    [diff, setDiff] = useState(null),
+    [hideSide, setHide] = useState(false)
+  const [settings, setSettings] = useState(() => ({
+    auto: true,
+    theme: 'dark',
+    ...JSON.parse(localStorage.getItem('settings') || '{}'),
+  }))
+  React.useLayoutEffect(() => {
+    document.documentElement.dataset.theme = settings.theme
+  }, [settings.theme])
+  const [updated, setUpdated] = useState(null)
+  const ticket = useRef(0),
+    timer = useRef()
+  const active = repo?.refs.find((x) => x.kind === 'heads' && x.name === repo.current)
+  function configure(k, v) {
+    const next = { ...settings, [k]: v }
+    setSettings(next)
+    localStorage.setItem('settings', JSON.stringify(next))
+  }
+  function notify(text, error = false) {
+    clearTimeout(timer.current)
+    setToast({ text, error })
+    timer.current = setTimeout(() => setToast(null), error ? 12000 : 2700)
+  }
+  function close() {
+    dialog(null)
+  }
+  function compare(left, right) {
+    const endpoint = (value) =>
+      typeof value === 'string' ? { id: value, name: value.slice(0, 8), kind: 'commit' } : value
+    setDiff({ left: endpoint(left), right: endpoint(right) })
+  }
+  async function quit() {
+    try {
+      await request('quit')
+      setStopped(true)
+      close()
+      setRepo(null)
+    } catch (e) {
+      notify(e.message, true)
+    }
+  }
+  function switchView(next) {
+    setView(next)
+    setStash(null)
+    setDiff(null)
+  }
+  function filter(b) {
+    switchView('history')
+    setBranch(b)
+  }
+  function accept(data) {
+    setRepo(data)
+    setRevision((n) => n + 1)
+    setUpdated(new Date())
+    document.title = data.name + ' · GitDeck'
+  }
+  async function openRepo(dir, throwError = false) {
+    if (busy) return
+    const id = ++ticket.current
+    setBusy(true)
+    try {
+      const data = await request('open', { dir })
+      if (ticket.current !== id) return
+      accept(data)
+      filter('')
+      close()
+      setToast(null)
+      setRecent(await request('recent'))
+    } catch (e) {
+      if (throwError) throw e
+      notify(e.message, true)
+    } finally {
+      if (ticket.current === id) setBusy(false)
+    }
+  }
+  async function refresh(silent = false) {
+    if (!repo) return
+    const id = ++ticket.current
+    if (silent !== true) setBusy(true)
+    try {
+      const data = await request('info', { dir: repo.dir })
+      if (ticket.current === id) {
+        if (branch && !data.refs.some((r) => r.full === branch)) setBranch('')
+        accept(data)
+      }
+    } catch (e) {
+      notify(e.message, true)
+    } finally {
+      if (ticket.current === id) setBusy(false)
+    }
+  }
+  async function act(params, success, onError) {
+    if (busy) return false
+    setBusy(true)
+    try {
+      await request('action', { ...params, dir: repo.dir, head: repo.head })
+      close()
+      setStash(null)
+      setDiff(null)
+      if (['branch', 'switch', 'track', 'merge', 'pick', 'revert', 'delete'].includes(params.op))
+        filter('')
+      notify(success || '操作成功')
+      return true
+    } catch (e) {
+      if (onError) onError(e.message)
+      else notify(e.message, true)
+      return false
+    } finally {
+      await refresh()
+    }
+  }
+  useEffect(() => {
+    request('recent')
+      .then(async (data) => {
+        setRecent(data)
+        await openRepo(data.recent[0] || data.demo, true)
+      })
+      .catch((e) => {
+        notify(e.message, true)
+        dialog({ type: 'open' })
+      })
+  }, [])
+  useEffect(() => {
+    const focus = () => {
+      if (repo && settings.auto && !d && !busy && !diff && !document.querySelector('.menu'))
+        refresh(true)
+    }
+    function key(e) {
+      if ((e.ctrlKey || e.metaKey) && !d && !diff && !busy) {
+        if (e.key === 'o') {
+          e.preventDefault()
+          dialog({ type: 'open' })
+        }
+        if (e.key === 'r') {
+          e.preventDefault()
+          refresh()
+        }
+      }
+    }
+    window.addEventListener('focus', focus)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('focus', focus)
+      window.removeEventListener('keydown', key)
+    }
+  })
+  const toggleSidebar = () => setHide(!hideSide)
+  if (stopped)
+    return (
+      <div className="loading">
+        <img src="/logo.svg" width="44" />
+        <h2>GitDeck 已停止</h2>可以关闭此窗口。
+      </div>
+    )
+  return (
+    <Context.Provider
+      value={{
+        quit,
+        compare,
+        repo,
+        active,
+        view,
+        switchView,
+        filter,
+        branch,
+        revision,
+        dialog,
+        close,
+        d,
+        act,
+        notify,
+        refresh,
+        busy,
+        settings,
+        configure,
+        toggleSidebar,
+        openRepo,
+        recent,
+        setDiff,
+        diff,
+        setStash,
+      }}
+    >
+      {repo ? (
+        <div
+          className={'app ' + (settings.compact ? 'compact ' : '') + (hideSide ? 'hide-sidebar' : '')}
+          key={repo.dir}
+        >
+          <Toolbar />
+          <main>
+            {!hideSide && <Sidebar />}
+            {view === 'history' ? <History key={branch} /> : <Changes />}
+          </main>
+          <footer>
+            <IconButton label="切换侧边栏" size={15} icon={PanelLeft} onClick={toggleSidebar} />
+            <i className="divider" />
+            <span className="row">
+              <GitBranch size={14} />
+              {repo.current || repo.head.slice(0, 8)}
+            </span>
+            {active?.upstream && (
+              <span className="row tracking">
+                <ArrowDown size={12} />
+                {active.track?.match(/behind (\d+)/)?.[1] || 0} <ArrowUp size={12} />
+                {active.track?.match(/ahead (\d+)/)?.[1] || 0}
+              </span>
+            )}
+            <i className="divider" />
+            <span className="row">
+              <i className="dot" />
+              {busy
+                ? '正在处理…'
+                : repo.operation
+                  ? '存在未完成的 Git 操作'
+                  : repo.isDemo
+                    ? '示例仓库'
+                    : '本地仓库'}
+            </span>
+            <span className="grow" />
+            <span>{repo.version.replace('git version', 'Git')}</span>
+            <i className="divider" />
+            <span className="row">
+              <Clock3 size={13} />
+              更新于 {updated?.toTimeString().slice(0, 8)}
+            </span>
+          </footer>
+        </div>
+      ) : (
+        <div className="loading">
+          <img src="/logo.svg" width="44" />
+          <h2>GitDeck</h2>
+          {!busy && (
+            <button className="primary" onClick={() => dialog({ type: 'open' })}>
+              打开仓库
+            </button>
+          )}
+        </div>
+      )}
+      {stash && (
+        <Modal title={'贮藏 stash@{' + stash.index + '}'} close={() => setStash(null)}>
+          <p>{stash.name}</p>
+          <div className="actions">
+            <button
+              className="danger"
+              onClick={() => {
+                setStash(null)
+                dialog({
+                  op: 'drop',
+                  id: stash.id,
+                  index: stash.index,
+                  title: '删除贮藏',
+                  text: '永久删除 ' + stash.name + '？',
+                  danger: true,
+                  ok: '删除',
+                })
+              }}
+            >
+              删除
+            </button>
+            <span className="grow" />
+            <button className="secondary" onClick={() => setStash(null)}>
+              取消
+            </button>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => act({ op: 'apply', id: stash.id }, '已应用并保留贮藏')}
+            >
+              <ArchiveRestore size={15} />
+              应用并保留
+            </button>
+          </div>
+        </Modal>
+      )}
+      {diff && <DiffModal />}
+      {d && <Dialog d={d} />}
+      {toast && (
+        <div className={'toast ' + (toast.error ? 'error' : '')} role="status">
+          {toast.error ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+          <pre>{toast.text}</pre>
+          <IconButton icon={X} label="关闭提示" onClick={() => setToast(null)} />
+        </div>
+      )}
+    </Context.Provider>
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)

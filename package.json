@@ -1,0 +1,29 @@
+{
+  "name": "gitdeck",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "npm run build && node server.mjs --open",
+    "serve": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "npm run build && node test/browser.mjs",
+    "pack:mac": "npm run build && node pack-mac.mjs"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "dependencies": {
+    "highlight.js": "^11.11.1",
+    "lucide-react": "^0.552.0",
+    "react": "19.2",
+    "react-dom": "19.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.2.0",
+    "playwright-core": "1.56",
+    "prettier": "^3.6.2",
+    "vite": "7.3"
+  }
+}
