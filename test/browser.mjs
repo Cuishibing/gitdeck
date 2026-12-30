@@ -2,63 +2,31 @@ import { chromium } from 'playwright-core'
 import { mkdtemp, rm, writeFile, mkdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { spawn, execFileSync } from 'node:child_process'
-import { once } from 'node:events'
+import { execFileSync } from 'node:child_process'
 import { strict as assert } from 'node:assert'
-import { run, info } from '../git.mjs'
-import { install } from '../helper/install.mjs'
-import { origin } from '../helper/identity.mjs'
+import { run } from './host.mjs'
+import { origin } from '../scripts/identity.mjs'
 
 const home = await mkdtemp(join(tmpdir(), 'gitdeck-browser-'))
-const extension = process.argv.includes('--extension')
-const go = process.argv.includes('--go')
 const sandbox = { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, '.config') }
-const installation = { profile: join(home, 'profile'), dir: join(home, "GitDeck 助手's files") }
-if (go) {
-  assert.ok(['darwin', 'linux'].includes(process.platform))
-  installation.profile =
-    process.platform === 'darwin'
-      ? join(home, 'Library/Application Support/Google/Chrome')
-      : join(home, '.config/google-chrome')
-}
-let browser, proc
+assert.ok(['darwin', 'linux'].includes(process.platform))
+const profile =
+  process.platform === 'darwin'
+    ? join(home, 'Library/Application Support/Google/Chrome')
+    : join(home, '.config/google-chrome')
+let browser
 try {
-  let url, page
   const viewport = { width: 1280, height: 800 }
-  if (extension) {
-    const bundle = resolve('dist-extension')
-    browser = await chromium.launchPersistentContext(installation.profile, {
-      channel: 'chromium',
-      headless: true,
-      viewport,
-      env: { ...process.env, GITDECK_HOME: home },
-      args: ['--disable-extensions-except=' + bundle, '--load-extension=' + bundle],
-    })
-    url = origin + 'index.html'
-    page = await browser.newPage()
-  } else {
-    proc = spawn(process.execPath, ['server.mjs'], {
-      env: { ...process.env, PORT: '0', GITDECK_HOME: home },
-    })
-    const [out] = await once(proc.stdout, 'data')
-    url = out.toString().match(/http:\/\/\S+/)[0]
-    assert.equal((await fetch(url + '/api/recent', { method: 'POST' })).status, 403)
-    assert.equal(
-      (
-        await fetch(url + '/api/recent', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-GitDeck': '1',
-            Origin: 'https://example.org',
-          },
-        })
-      ).status,
-      403
-    )
-    browser = await chromium.launch({ channel: 'chrome', headless: true })
-    page = await browser.newPage({ viewport })
-  }
+  const bundle = resolve('dist-extension')
+  browser = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium',
+    headless: true,
+    viewport,
+    env: { ...process.env, GITDECK_HOME: home },
+    args: ['--disable-extensions-except=' + bundle, '--load-extension=' + bundle],
+  })
+  const url = origin + 'index.html'
+  const page = await browser.newPage()
   page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
@@ -68,61 +36,66 @@ try {
   const btn = (name) => page.getByRole('button', { name, exact: true })
   const get = (s) => page.locator(s)
   const external = []
-  if (extension)
-    page.on('request', (r) => {
-      if (!r.url().startsWith(origin)) external.push(r.url())
-    })
+  page.on('request', (r) => {
+    if (!r.url().startsWith(origin)) external.push(r.url())
+  })
   await page.goto(url)
-  if (extension) {
-    await get('.helper-error').waitFor()
+  await get('.helper-error').waitFor()
+  await get('.language-button').click()
+  await btn('English').click()
+  await btn('Reconnect').waitFor()
+  await get('.language-button').click()
+  await btn('简体中文').click()
+  await get('footer .helper-status.offline').waitFor()
+  await btn('重新连接').click()
+  await get('.setup-page [role=alert]').waitFor()
+  await btn('初始化助手').click()
+  const platforms = get('.setup-download select')
+  const detected = await platforms.inputValue()
+  await platforms.selectOption('GitDeck-Setup-darwin-amd64.zip')
+  await get('.mac-help').filter({ hasText: '仍要打开' }).waitFor()
+  for (const [lang, phrase] of [
+    ['English', 'Open Anyway'],
+    ['日本語', 'このまま開く'],
+    ['한국어', '그래도 열기'],
+    ['简体中文', '隐私与安全性'],
+  ]) {
     await get('.language-button').click()
-    await btn('English').click()
-    await btn('Reconnect').waitFor()
-    await get('.language-button').click()
-    await btn('简体中文').click()
-    await get('footer .helper-status.offline').waitFor()
-    await btn('重新连接').click()
-    await get('.setup-page [role=alert]').waitFor()
-    if (go) {
-      await btn('初始化助手').click()
-      const link = get('.setup-download a')
-      await link.waitFor()
-      if (process.env.GITDECK_SCREENSHOTS)
-        await page.screenshot({ path: join(process.env.GITDECK_SCREENSHOTS, 'setup.png') })
-      const [download] = await Promise.all([
-        page.waitForEvent('download', { timeout: 7000 }),
-        link.click(),
-      ])
-      const filename = download.suggestedFilename()
-      assert.equal(
-        filename,
-        'GitDeck-Setup-' + process.platform + '-' + (process.arch === 'x64' ? 'amd64' : 'arm64') + '.zip'
-      )
-      await download.saveAs(join(home, filename))
-      execFileSync('unzip', ['-q', filename], { cwd: home })
-      execFileSync(join(home, 'GitDeck-Setup'), [], { env: sandbox, input: '\n' })
-    } else {
-      await get('footer .helper-status').click()
-      await get('.setup-steps').waitFor()
-      await install(installation)
-      await btn('重新连接').click()
-    }
-    await get('footer .helper-status.online').waitFor({ timeout: 25000 })
-    await get('footer .helper-status').click()
-    await get('.modal .helper-ok')
-      .filter({ hasText: go ? 'Go' : 'Node.js' })
-      .waitFor()
-    await btn('检测连接').click()
-    await page.getByText('连接正常').waitFor()
-    await btn('关闭').click()
+    await btn(lang).click()
+    await get('.mac-help').filter({ hasText: phrase }).waitFor()
   }
-  await page.setViewportSize({ width: 934, height: 928 })
+  await platforms.selectOption('GitDeck-Setup-linux-amd64.zip')
+  assert.equal(await get('.mac-help').count(), 0)
+  await platforms.selectOption('GitDeck-Setup-windows-arm64.zip')
+  assert.equal(await get('.mac-help').count(), 0)
+  await platforms.selectOption(detected)
+  const link = get('.setup-download a')
+  await link.waitFor()
+  if (process.env.GITDECK_SCREENSHOTS)
+    await page.screenshot({ path: join(process.env.GITDECK_SCREENSHOTS, 'setup.png') })
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 7000 }), link.click()])
+  const filename = download.suggestedFilename()
+  assert.equal(
+    filename,
+    'GitDeck-Setup-' + process.platform + '-' + (process.arch === 'x64' ? 'amd64' : 'arm64') + '.zip'
+  )
+  await download.saveAs(join(home, filename))
+  execFileSync('unzip', ['-q', filename], { cwd: home })
+  execFileSync(join(home, 'GitDeck-Setup'), [], { env: sandbox, input: '\n' })
+  await get('footer .helper-status.online').waitFor({ timeout: 25000 })
+  await get('footer .helper-status').click()
+  await get('.modal .helper-ok').filter({ hasText: 'Go' }).waitFor()
+  await btn('检测连接').click()
+  await page.getByText('连接正常').waitFor()
+  await btn('关闭').click()
   await get('.details .file').first().waitFor()
   const capture = async (name) => {
     if (process.env.GITDECK_SCREENSHOTS)
       await page.screenshot({ path: join(process.env.GITDECK_SCREENSHOTS, name + '.png') })
   }
   const sidebar = get('.sidebar-search input')
+  await capture('history')
+  await page.setViewportSize({ width: 934, height: 928 })
   await capture('dark')
   const subject = await get('.details h3').innerText()
   const languageButton = get('header .language-button')
@@ -368,7 +341,10 @@ try {
   await get('textarea').fill('docs: 测试提交')
   await get('.commit-form button').click()
   await page.getByText('已提交到 main').waitFor()
-  assert.equal((await info(join(home, 'orbit-web'))).changes.length, 4)
+  assert.equal(
+    (await run(demoDir, ['status', '--porcelain', '-z', '-uall'])).split('\0').filter(Boolean).length,
+    4
+  )
   await btn('新建分支').click()
   await get('.modal input').fill('feature/browser')
   await btn('创建并切换').click()
@@ -397,26 +373,22 @@ try {
   await get('.repo-pick').filter({ hasText: '本地项目' }).waitFor()
   await get('.workspace button').first().click()
   await get('.code-table').getByText('Hello GitDeck', { exact: false }).first().waitFor()
-  if (extension) {
-    const second = await browser.newPage()
-    await second.goto(url)
-    await second.locator('.repo-pick').filter({ hasText: '本地项目' }).waitFor()
-    await second.close()
-    const large = ('中'.repeat(10000) + '\n').repeat(42) + 'GitDeck-chunk-end\n'
-    await writeFile(join(project, 'large.txt'), large)
-    await btn('刷新仓库 (⌘R)').click()
-    await get('.change .file[title="large.txt"]').click()
-    const table = get('.code-table').filter({ hasText: 'GitDeck-chunk-end' })
-    await table.waitFor()
-    assert.equal((await table.textContent()).split('中').length - 1, 420000)
-    if (go) execFileSync(join(home, 'GitDeck-Setup'), ['--uninstall'], { env: sandbox })
-    else await install({ ...installation, uninstall: true })
-  }
+  const second = await browser.newPage()
+  await second.goto(url)
+  await second.locator('.repo-pick').filter({ hasText: '本地项目' }).waitFor()
+  await second.close()
+  const large = ('中'.repeat(10000) + '\n').repeat(42) + 'GitDeck-chunk-end\n'
+  await writeFile(join(project, 'large.txt'), large)
+  await btn('刷新仓库 (⌘R)').click()
+  await get('.change .file[title="large.txt"]').click()
+  const table = get('.code-table').filter({ hasText: 'GitDeck-chunk-end' })
+  await table.waitFor()
+  assert.equal((await table.textContent()).split('中').length - 1, 420000)
+  execFileSync(join(home, 'GitDeck-Setup'), ['--uninstall'], { env: sandbox })
   assert.deepEqual(errors, [])
   assert.deepEqual(external, [])
   console.log('Chrome workflow passed')
 } finally {
   await browser?.close()
-  proc?.kill()
   await rm(home, { recursive: true, force: true })
 }

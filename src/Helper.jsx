@@ -3,9 +3,28 @@ import { Check, Download, Monitor, Plug, RefreshCw, ShieldCheck } from 'lucide-r
 import { t } from './i18n'
 import { Modal, useApp } from './ui'
 import { reconnectHelper, request } from './transport'
-import bundle from '../helper/packages/index.json'
+const bundle = __GITDECK_HELPERS__
 
 const systems = { darwin: 'macOS', windows: 'Windows', linux: 'Linux' }
+function MacHelp() {
+  return (
+    <div className="mac-help">
+      <strong className="row">
+        <ShieldCheck size={16} />
+        {t('macOS 提示无法验证开发者？')}
+      </strong>
+      <p>{t('仅在确认来源可信且文件未被篡改后继续。若提示含恶意软件或文件已损坏，请停止安装。')}</p>
+      <p>
+        {t(
+          '尝试打开后的一小时内，进入「系统设置 → 隐私与安全性」，在「安全性」下找到 GitDeck-Setup，点击「仍要打开」，按提示验证身份并确认。'
+        )}
+      </p>
+      <a href="https://support.apple.com/102445" target="_blank" rel="noreferrer">
+        {t('查看 Apple 官方说明')} ↗
+      </a>
+    </div>
+  )
+}
 function platformLabel({ platform, arch }) {
   const cpu =
     platform === 'darwin'
@@ -52,7 +71,7 @@ export function HelperDetails() {
     <Modal title={t('本地助手')} close={close}>
       <div className="row helper-ok">
         <ShieldCheck size={18} />
-        {t('已连接')} · {recent.engine || 'Node.js'} {recent.helperVersion}
+        {t('已连接')} · {recent.engine || 'Native Messaging'} {recent.helperVersion}
       </div>
       <p>{t('通过 Chrome Native Messaging 连接，无需 HTTP 服务')}</p>
       <div className="actions">
@@ -170,7 +189,13 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
             </>
           ) : (
             <>
-              <p>{t('请先安装 Git。助手随扩展提供，仅为当前用户注册，无需 Node.js 或 Go。')}</p>
+              <p>
+                {bundle.downloadBase
+                  ? t(
+                      '请先安装 Git。助手从 GitHub Releases 下载，仅为当前用户注册，无需 Node.js 或 Go。'
+                    )
+                  : t('请先安装 Git。助手随扩展提供，仅为当前用户注册，无需 Node.js 或 Go。')}
+              </p>
               <ol className="setup-steps">
                 <li>
                   <strong>{t('下载适用于本机的助手')}</strong>
@@ -196,8 +221,14 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
                     {entry && (
                       <a
                         className="primary"
-                        href={chrome.runtime.getURL('helpers/' + entry.file)}
-                        download={entry.file}
+                        href={
+                          bundle.downloadBase
+                            ? bundle.downloadBase.replace('{id}', chrome.runtime.id) + entry.file
+                            : chrome.runtime.getURL('helpers/' + entry.file)
+                        }
+                        download={bundle.downloadBase ? undefined : entry.file}
+                        target={bundle.downloadBase ? '_blank' : undefined}
+                        rel="noreferrer"
                         onClick={() => {
                           setWaiting(true)
                           setFailed('')
@@ -216,6 +247,7 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
                       file: entry?.executable || 'GitDeck-Setup',
                     })}
                   </p>
+                  {entry?.platform === 'darwin' && <MacHelp />}
                   {entry?.platform === 'linux' && (
                     <p>{t('如果无法启动，请在文件属性中允许作为程序执行。')}</p>
                   )}
@@ -240,7 +272,7 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
           <details>
             <summary>{t('连接详情')}</summary>
             <pre>{t(failed || reason)}</pre>
-            {setup && entry && (
+            {setup && entry?.sha256 && (
               <pre>
                 {entry.file} · v{bundle.version}
                 {'\n'}SHA-256 {entry.sha256}

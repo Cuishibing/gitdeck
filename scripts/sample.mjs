@@ -1,7 +1,3 @@
-import { access, mkdir, writeFile, mkdtemp, rename, rm } from 'node:fs/promises'
-import { join } from 'node:path'
-import { home, demo, run } from './git.mjs'
-
 const authors = ['Alex Chen', 'Sophie Li', 'Ryan Wang', 'Mia Zhang', 'Kevin Liu']
 const commits = [
   ['feat: 支持自定义仪表盘布局', 0, 12, [1]],
@@ -246,42 +242,5 @@ export function demoRecipe(now) {
     stashed: readme + '\n## 主题设置\n',
     message: '主题设置草稿',
     author: authors[0],
-  }
-}
-export async function ensureDemo() {
-  await mkdir(home, { recursive: true })
-  if (
-    await access(demo).then(
-      () => true,
-      () => false
-    )
-  )
-    return
-  const temp = await mkdtemp(join(home, 'sample-'))
-  const git = (...args) => run(temp, args)
-  try {
-    await git('init', '-b', 'main')
-    await git('config', 'user.name', authors[0])
-    await git('config', 'user.email', 'alex@orbit.dev')
-    await git('config', 'commit.gpgsign', 'false')
-    await git('config', 'core.hooksPath', '/dev/null')
-    const { input, changes, stashed, message } = demoRecipe(Math.floor(Date.now() / 1000))
-    await run(temp, ['fast-import', '--quiet'], { input })
-    await git('reset', '--hard', 'HEAD')
-    const origin = join(temp, '.git', 'sample-origin.git')
-    await git('clone', '--bare', '--no-local', '.', origin)
-    await run(origin, ['update-ref', 'refs/heads/main', 'main~1'])
-    await run(origin, ['branch', '-D', 'feature/analytics', 'feature/settings', 'feature/auth'])
-    await git('remote', 'add', 'origin', origin)
-    await git('fetch', 'origin')
-    await git('branch', '--set-upstream-to=origin/main', 'main')
-    await git('branch', '--set-upstream-to=origin/develop', 'develop')
-    await git('remote', 'set-url', 'origin', join(demo, '.git', 'sample-origin.git'))
-    await writeFile(join(temp, 'README.md'), stashed)
-    await git('stash', 'push', '-m', message)
-    for (const [path, content] of Object.entries(changes)) await writeFile(join(temp, path), content)
-    await rename(temp, demo)
-  } finally {
-    await rm(temp, { recursive: true, force: true })
   }
 }

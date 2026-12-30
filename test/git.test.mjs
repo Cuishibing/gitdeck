@@ -3,7 +3,16 @@ import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { info, details, history, action, patch, run, files } from '../git.mjs'
+import { connect, run } from './host.mjs'
+
+const sessions = new Map()
+const call = (dir, method, params) => sessions.get(dir)(method, params)
+const info = (dir) => call(dir, 'info')
+const files = async (dir) => (await info(dir)).changes
+const history = (dir, p) => call(dir, 'log', p)
+const details = (dir, p) => call(dir, 'details', p)
+const patch = (dir, p) => call(dir, 'patch', p)
+const action = (dir, p) => call(dir, 'action', p)
 
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'gitdeck-test-'))
@@ -14,6 +23,10 @@ async function fixture(t) {
   await git('config', 'user.email', 'test@example.com')
   await git('config', 'commit.gpgsign', 'false')
   await git('config', 'core.hooksPath', '/dev/null')
+  const send = await connect(t)
+  const { repositoryId } = await send('open', { dir })
+  sessions.set(dir, (method, params) => send(method, { ...params, repositoryId }))
+  t.after(() => sessions.delete(dir))
   const file = (path, value) => writeFile(join(dir, path), value)
   const doAction = (op, params = {}) => action(dir, { op, ...params })
   const commit = async (path, value) => {
@@ -117,7 +130,7 @@ test('compare revisions, resolve a merge conflict and commit the result', async 
   await doAction('stage', { paths: ['file.txt'] })
   await doAction('commit', { message: 'resolve merge' })
   assert.equal((await history(dir, {})).list[0].parents.length, 2)
-  assert.equal((await info(dir)).operation, undefined)
+  assert.equal((await info(dir)).operation, '')
   assert.equal(await readFile(join(dir, 'file.txt'), 'utf8'), 'topic\n')
 })
 

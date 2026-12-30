@@ -1,7 +1,6 @@
 import { t } from './i18n'
 import { CHANNEL, MAX_RESPONSE, REPOSITORY_METHODS } from '../extension/protocol.js'
 
-export const isExtension = import.meta.env.MODE === 'extension'
 let port,
   sequence = 0,
   disconnected
@@ -89,22 +88,10 @@ async function nativeRequest(method, params) {
   return result
 }
 
-async function httpRequest(route, params) {
-  const res = await fetch('/api/' + route, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-gitdeck': '1' },
-    body: JSON.stringify(params),
-  })
-  const data = await res.json()
-  if (!res.ok) throw Error(data.error || '请求失败')
-  return data
-}
-
 export async function request(route, params = {}) {
   try {
-    return await (isExtension ? nativeRequest(route, params) : httpRequest(route, params))
+    return await nativeRequest(route, params)
   } catch (error) {
-    // The helper and HTTP server share the same application error messages.
     // Unknown messages (e.g. Git stderr) pass through unchanged.
     throw new Error(t(error.message), { cause: error })
   }

@@ -9,48 +9,48 @@
       "platform": "darwin",
       "arch": "amd64",
       "executable": "GitDeck-Setup",
-      "size": 1294659,
-      "sha256": "07f3402434029d23c9f059ebe1a48dded0b633bdf849b79bd5f06748b00e179a"
+      "size": 1319801,
+      "sha256": "51d6f114ae0616cb3e24d8c14bfb867b8c6895f4db3cb289c115982193f180dd"
     },
     {
       "file": "GitDeck-Setup-darwin-arm64.zip",
       "platform": "darwin",
       "arch": "arm64",
       "executable": "GitDeck-Setup",
-      "size": 1199125,
-      "sha256": "92639de51337d0a5e680837e81fe8fdab8e2fea6c9cd49f2dfcd53df9542490d"
+      "size": 1219130,
+      "sha256": "1ba3abd19fb96271d49f2f981df2667a52ac4ed511eddfdde5630600534ac2dd"
     },
     {
       "file": "GitDeck-Setup-windows-amd64.zip",
       "platform": "windows",
       "arch": "amd64",
       "executable": "GitDeck-Setup.exe",
-      "size": 1412180,
-      "sha256": "8c4dcd642b4e7beef8e0bcb6921cdb11c183fef147caa02e18595cd4f5e4971c"
+      "size": 1439837,
+      "sha256": "d676a8b4a6dbaa6be943057e668889fb6f4790f85c93902ca5e35c0b1781ad64"
     },
     {
       "file": "GitDeck-Setup-windows-arm64.zip",
       "platform": "windows",
       "arch": "arm64",
       "executable": "GitDeck-Setup.exe",
-      "size": 1265534,
-      "sha256": "d7b013592e2b46f6278a02760ec17619d4d9d3b6bdd0245f2feaa67e831aea17"
+      "size": 1288890,
+      "sha256": "c9ce9beddb7a3446d3c3602c1f16a4aaaec1843c5352d6c2785778aee19e705c"
     },
     {
       "file": "GitDeck-Setup-linux-amd64.zip",
       "platform": "linux",
       "arch": "amd64",
       "executable": "GitDeck-Setup",
-      "size": 1314702,
-      "sha256": "c936999357944164e3e8404eefdc27060e16bd3bcd879ff2e783af9d57dfcb8b"
+      "size": 1340199,
+      "sha256": "c52b79b3f5939e50e7495ebfbb0f4e554a018a371786c0962a3e3972e7344bed"
     },
     {
       "file": "GitDeck-Setup-linux-arm64.zip",
       "platform": "linux",
       "arch": "arm64",
       "executable": "GitDeck-Setup",
-      "size": 1190996,
-      "sha256": "f8668e0be41af71a1678f66796752ad47659fda42b1c4a53417b990300f179f0"
+      "size": 1211444,
+      "sha256": "551f3727471e8d9a76b13622afdd263b9eb90e529ca563aebb25c136d9cd86f4"
     }
   ]
 }

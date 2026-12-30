@@ -1,4 +1,5 @@
-import { CHANNEL, HOST, PROTOCOL, METHODS, MAX_REQUEST } from './protocol.js'
+import { HOST } from './host.js' // Generated for the distribution channel.
+import { CHANNEL, PROTOCOL, METHODS, MAX_REQUEST } from './protocol.js'
 
 const pageUrl = chrome.runtime.getURL('index.html')
 const clients = new Set()

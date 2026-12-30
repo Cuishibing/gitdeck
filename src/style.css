@@ -1746,3 +1746,21 @@ dd .icon {
   font-size: 11px;
   margin-top: 10px;
 }
+.mac-help {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--tinted);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.mac-help svg,
+.mac-help a {
+  color: var(--accent);
+}
+.mac-help p {
+  color: var(--text);
+  line-height: 1.65;
+}
+.mac-help a {
+  text-underline-offset: 3px;
+}

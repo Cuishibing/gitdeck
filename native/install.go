@@ -29,6 +29,14 @@ func configurePath() {
 	os.Setenv("PATH", strings.Join(paths, string(os.PathListSeparator)))
 }
 
+// Keep both the helper executable and sample data separate for each build channel.
+func channelDir(home, name string) string {
+	if strings.HasSuffix(host, ".store") {
+		name += "-store"
+	}
+	return filepath.Join(home, ".gitdeck", name)
+}
+
 func manifestPath(home string) string {
 	var profile string
 	switch runtime.GOOS {
@@ -41,7 +49,7 @@ func manifestPath(home string) string {
 		}
 		profile = filepath.Join(base, "google-chrome")
 	case "windows":
-		return filepath.Join(home, ".gitdeck", "native-go", host+".json")
+		return filepath.Join(channelDir(home, "native-go"), host+".json")
 	}
 	return filepath.Join(profile, "NativeMessagingHosts", host+".json")
 }
@@ -67,7 +75,7 @@ func writeAtomic(path string, data []byte, mode os.FileMode) error {
 }
 
 func install(home string, uninstall bool) error {
-	dir := filepath.Join(home, ".gitdeck", "native-go")
+	dir := channelDir(home, "native-go")
 	path := manifestPath(home)
 	target := filepath.Join(dir, "gitdeck-helper")
 	if runtime.GOOS == "windows" {

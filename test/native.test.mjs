@@ -2,13 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { frame, readMessages, responseFrames } from '../helper/framing.mjs'
-import { origin, version } from '../helper/identity.mjs'
-import { PROTOCOL, MAX_REQUEST } from '../extension/protocol.js'
-import { run } from '../git.mjs'
+import { frame, readMessages, responseFrames } from './framing.mjs'
+
+import { MAX_REQUEST } from '../extension/protocol.js'
+import { connect, executable, run } from './host.mjs'
 
 async function decode(chunks) {
   const items = []
@@ -34,43 +31,25 @@ test('Every native response packet stays below 1 MiB, even across multibyte boun
   assert.equal(parts.at(-1).total, raw.length)
   assert.deepEqual(JSON.parse(raw.toString()), value)
 })
-test('Host rejects an unknown Chrome origin before receiving commands', async () => {
-  const child = spawn(process.execPath, ['helper/host.mjs', 'chrome-extension://invalid/'])
+test('Host rejects an unknown Chrome origin before receiving commands', async (t) => {
+  const { path } = await executable(t)
+  const child = spawn(path, ['chrome-extension://invalid/'])
   const [code] = await once(child, 'close')
   assert.equal(code, 1)
   assert.equal(child.stdout.bytesRead, 0)
 })
-test(
-  'Native host checks protocol, methods and connection-scoped repository IDs',
-  { timeout: 15000 },
-  async (t) => {
-    const home = await mkdtemp(join(tmpdir(), 'gitdeck-host-'))
-    t.after(() => rm(home, { recursive: true, force: true }))
-    await run(home, ['init', '-b', 'main'])
-    const child = spawn(process.execPath, ['helper/host.mjs', origin], {
-      env: { ...process.env, GITDECK_HOME: home },
-    })
-    t.after(() => child.kill())
-    const closed = once(child, 'close')
-    const messages = readMessages(child.stdout)
-    assert.deepEqual((await messages.next()).value, { hello: true, version, protocol: PROTOCOL })
-    let id = 0
-    async function send(method, params = {}, protocol = PROTOCOL) {
-      child.stdin.write(frame({ id: ++id, method, params, protocol }))
-      const { value } = await messages.next()
-      assert.equal(value.id, id)
-      return value
-    }
-    assert.match((await send('recent', {}, 0)).error, /协议/)
-    assert.match((await send('quit')).error, /未知操作/)
-    const { result } = await send('open', { dir: home })
-    assert.ok(result.repositoryId)
-    assert.notEqual(result.repositoryId, result.dir)
-    assert.match((await send('info', { dir: result.dir })).error, /重新打开/)
-    assert.match((await send('action', { repositoryId: 'unknown', op: 'commit' })).error, /重新打开/)
-    const info = await send('info', { repositoryId: result.repositoryId })
-    assert.equal(info.result.dir, result.dir)
-    child.stdin.end()
-    assert.equal((await closed)[0], 0)
-  }
-)
+test('Host checks protocol, methods and connection-scoped IDs', { timeout: 15000 }, async (t) => {
+  const send = await connect(t)
+  const { home } = await executable(t)
+  await run(home, ['init', '-b', 'main'])
+  await assert.rejects(send('recent', {}, 0), /协议/)
+  await assert.rejects(send('quit'), /重新打开|未知操作/)
+  const result = await send('open', { dir: home })
+  assert.ok(result.repositoryId)
+  assert.notEqual(result.repositoryId, result.dir)
+  await assert.rejects(send('info', { dir: result.dir }), /重新打开/)
+  await assert.rejects(send('action', { repositoryId: 'unknown', op: 'commit' }), /重新打开/)
+  await assert.rejects(send('quit', { repositoryId: result.repositoryId }), /未知操作/)
+  const info = await send('info', { repositoryId: result.repositoryId })
+  assert.equal(info.dir, result.dir)
+})

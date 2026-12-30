@@ -41,7 +41,6 @@ import { Context, useApp, request, useData, Item, Pop, Modal, IconButton, CopyBu
 import History from './History'
 import { RefSearch, matchingRefs } from './RefSearch'
 import { Changes, DiffModal, WORKTREE } from './Changes'
-import { isExtension } from './transport'
 import { HelperSetup, ConnectedHelper, HelperDetails } from './Helper'
 import { t, languages, language, setLanguage } from './i18n'
 import './style.css'
@@ -545,7 +544,7 @@ function RepoPicker({ init = false }) {
   )
 }
 function Dialog({ d }) {
-  const { repo: r, close, act, active, busy, settings, configure, quit } = useApp()
+  const { repo: r, close, act, active, busy, settings, configure } = useApp()
   const [input, setInput] = useState('')
   const [remote, setRemote] = useState(
     r?.remotes.find((x) => active?.upstream?.startsWith(x + '/')) || r?.remotes[0]
@@ -553,7 +552,7 @@ function Dialog({ d }) {
   const [target, setTarget] = useState(active?.upstream?.slice(remote?.length + 1) || r?.current)
   const [error, setError] = useState('')
   if (d.type === 'open') return <RepoPicker init={d.init} />
-  if (isExtension && d.type === 'helper') return <HelperDetails />
+  if (d.type === 'helper') return <HelperDetails />
   if (d.type === 'settings')
     return (
       <Modal title={t('设置')} close={close}>
@@ -597,30 +596,15 @@ function Dialog({ d }) {
         ))}
         <hr />
         <p className="muted">
-          GitDeck 1.0.0 · {r.version}
+          GitDeck {chrome.runtime.getManifest().version} · {r.version}
           <br />
-          {isExtension
-            ? t('Chrome 扩展 · 通过本地助手调用系统 Git')
-            : t('仅在本机运行，使用系统 Git 身份和凭据。')}
+          {t('Chrome 扩展 · 通过本地助手调用系统 Git')}
         </p>
         <p className="muted">
           {t('⌘ O 打开仓库　 ⌘ F 搜索提交　 ⌘ ↵ 提交')}
           <br />
           {t('按住 Shift 点击另一条提交，比较两次提交之间的变化。')}
         </p>
-        {!isExtension && (
-          <div className="actions">
-            <button
-              className="secondary"
-              onClick={() => {
-                if (window.confirm(t('停止本机 GitDeck 服务？所有已打开的 GitDeck 窗口都将断开连接。')))
-                  quit()
-              }}
-            >
-              {t('停止本地服务')}
-            </button>
-          </div>
-        )}
       </Modal>
     )
   const named = ['branch', 'tag'].includes(d.op)
@@ -710,13 +694,11 @@ function Dialog({ d }) {
 function App() {
   const [failure, setFailure] = useState(null)
   useEffect(() => {
-    if (!isExtension) return
     const disconnected = (e) =>
       setFailure((old) => ({ ...e.detail, uncertain: old?.uncertain || e.detail.uncertain }))
     window.addEventListener('gitdeck-disconnected', disconnected)
     return () => window.removeEventListener('gitdeck-disconnected', disconnected)
   }, [])
-  const [stopped, setStopped] = useState(false)
   const [repo, setRepo] = useState(null),
     [recent, setRecent] = useState({})
   const [view, setView] = useState('history'),
@@ -762,16 +744,6 @@ function App() {
     const endpoint = (value) =>
       typeof value === 'string' ? { id: value, name: value.slice(0, 8), kind: 'commit' } : value
     setDiff({ left: endpoint(left), right: endpoint(right) })
-  }
-  async function quit() {
-    try {
-      await request('quit')
-      setStopped(true)
-      close()
-      setRepo(null)
-    } catch (e) {
-      notify(e.message, true)
-    }
   }
   function switchView(next) {
     setView(next)
@@ -893,18 +865,9 @@ function App() {
         <HelperSetup {...failure} languageMenu={<LanguageMenu />} onConnected={resume} />
       </Context.Provider>
     )
-  if (stopped)
-    return (
-      <div className="loading">
-        <img src="/logo.svg" width="44" />
-        <h2>{t('GitDeck 已停止')}</h2>
-        {t('可以关闭此窗口。')}
-      </div>
-    )
   return (
     <Context.Provider
       value={{
-        quit,
         compare,
         repo,
         active,
@@ -966,12 +929,8 @@ function App() {
                     : t('本地仓库')}
             </span>
             <span className="grow" />
-            {isExtension && (
-              <>
-                <ConnectedHelper />
-                <i className="divider" />
-              </>
-            )}
+            <ConnectedHelper />
+            <i className="divider" />
             <span>{repo.version.replace('git version', 'Git')}</span>
             <i className="divider" />
             <span className="row">
@@ -984,12 +943,7 @@ function App() {
         <div className="loading">
           <img src="/logo.svg" width="44" />
           <h2>GitDeck</h2>
-          {isExtension &&
-            (recent.home ? (
-              <ConnectedHelper />
-            ) : (
-              <span className="muted">{t('正在连接本地助手…')}</span>
-            ))}
+          {recent.home ? <ConnectedHelper /> : <span className="muted">{t('正在连接本地助手…')}</span>}
           {!busy && (
             <button className="primary" onClick={() => dialog({ type: 'open' })}>
               {t('打开仓库')}

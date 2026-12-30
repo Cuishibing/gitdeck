@@ -83,7 +83,7 @@ func respond(out io.Writer, id int64, value any, err error) error {
 func serve(in io.Reader, out io.Writer, home string) error {
 	dir := os.Getenv("GITDECK_HOME")
 	if dir == "" {
-		dir = filepath.Join(home, ".gitdeck", "extension")
+		dir = channelDir(home, "extension")
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err

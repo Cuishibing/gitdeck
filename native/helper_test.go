@@ -118,3 +118,21 @@ func TestFraming(t *testing.T) {
 	for !read()["done"].(bool) {
 	}
 }
+
+func TestDistributionChannels(t *testing.T) {
+	previous := host
+	defer func() { host = previous }()
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	host = "com.gitdeck.helper"
+	devPath := manifestPath(home)
+	devData := channelDir(home, "extension")
+	devInstall := channelDir(home, "native-go")
+	if devInstall != filepath.Join(home, ".gitdeck", "native-go") || devData != filepath.Join(home, ".gitdeck", "extension") {
+		t.Fatal("local installations must retain their existing paths")
+	}
+	host += ".store"
+	if devPath == manifestPath(home) || devData == channelDir(home, "extension") || devInstall == channelDir(home, "native-go") {
+		t.Fatal("store installation overlaps local installation")
+	}
+}

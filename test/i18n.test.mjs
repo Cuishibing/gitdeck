@@ -11,21 +11,17 @@ test('All UI strings and application errors have translations with matching fiel
     const code = await readFile(file, 'utf8')
     for (const [, source] of code.matchAll(/\bt\(\s*'([^']+)'/gu)) sources.add(source)
   }
-  // GitDeck's own errors arrive as complete messages over either transport.
-  for (const file of [
-    'src/transport.js',
-    'api.mjs',
-    'git.mjs',
-    'extension/background.js',
-    'helper/host.mjs',
-    'helper/framing.mjs',
-    'server.mjs',
-  ]) {
-    const lines = (await readFile(file, 'utf8')).split('\n')
-    for (const line of lines) {
-      if (line.includes('console.')) continue
-      for (const [, source] of line.matchAll(/'([^']*\p{Script=Han}[^']*)'/gu)) sources.add(source)
-    }
+  // Match the stable error messages returned by the worker and Go helper.
+  for (const file of ['src/transport.js', 'extension/background.js']) {
+    const code = await readFile(file, 'utf8')
+    for (const [, source] of code.matchAll(/'([^'\n]*\p{Script=Han}[^'\n]*)'/gu)) sources.add(source)
+  }
+  for (const file of ['api', 'git', 'diff', 'main']) {
+    const code = await readFile('native/' + file + '.go', 'utf8')
+    for (const [, source] of code.matchAll(
+      /(?:errors\.New\(|"error": |msg = )"([^"\n]*\p{Script=Han}[^"\n]*)"/gu
+    ))
+      sources.add(source)
   }
   for (const lang of Object.keys(languages)) {
     if (lang === 'zh-CN') continue

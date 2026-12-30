@@ -1,44 +1,51 @@
 # GitDeck
 
-一个在 Chrome 中运行的 Git 客户端，支持简体中文、英语、日语和韩语。扩展版内置完整的 React 界面和静态资源，通过 Chrome Native Messaging 调用本机 Git。无需启动 HTTP 服务，也无需注册 GitDeck 账号。原有的本地 HTTP 版仍可单独启动。
+在 Chrome 中管理本地 Git 仓库。GitDeck 使用 Manifest V3 扩展、Go 本地助手和系统 Git。界面和静态资源都在扩展内，无需账号、HTTP 服务器或常驻后台服务。支持简体中文、英语、日语和韩语。
 
-## 安装 Chrome 扩展版
+## 安装与连接
 
-使用已打包的扩展需要 Google Chrome 和系统 Git。首次安装需运行一次本地安装程序，之后 Chrome 会按需启动助手。用户无需安装 Node.js 或 Go。
+1. 准备桌面版 Google Chrome 和 Git。使用离线版时，解压 `GitDeck-Chrome.zip` 到长期保留的目录，打开 `chrome://extensions`，启用「开发者模式」，点击「加载已解压的扩展程序」，选中包含 `manifest.json` 的目录。已加载过同一路径时，覆盖构建产物后点击「重新加载」。
+2. 点击 GitDeck 图标，再点击「初始化助手」或底栏的「本地助手 未连接」。确认页面预选的操作系统与处理器。支持 macOS、Windows 和 Linux 的 x64 与 ARM64。
+3. 点击「下载助手」。离线版内置助手，商店版从 GitHub Releases 下载。「连接详情」中可以核对 ZIP 文件名和 SHA-256。解压后运行 `GitDeck-Setup`，Windows 运行 `GitDeck-Setup.exe`。按当前用户安装即可，无需管理员权限、Node.js 或 Go。
+4. 返回 GitDeck。下载后两分钟内会自动检查连接，也可以点击「重新连接」。底栏变绿后，点击连接状态可查看助手版本和检测连接。
 
-1. 解压 `GitDeck-Chrome.zip` 到准备长期保留的文件夹。在 `chrome://extensions` 打开「开发者模式」，点击「加载已解压的扩展程序」，选择含有 `manifest.json` 的目录。已有本项目的扩展可以用新构建覆盖原目录后点击「重新加载」。
-2. 点击 GitDeck 扩展图标。首次打开时点击「初始化助手」或底栏的「本地助手 未连接」。页面会按 Chrome 报告的系统和处理器预选对应安装包。可手动切换 macOS、Windows、Linux 的 x64 或 ARM64 版本。
-3. 点击「下载助手」。解压下载的 ZIP，打开 `GitDeck-Setup`（Windows 为 `GitDeck-Setup.exe`），按系统提示确认。请使用当前账户运行，无需以管理员身份启动。页面「连接详情」会列出文件名和 SHA-256。
-4. 返回 GitDeck，页面在下载后的两分钟内自动检测连接。也可以随时点击「重新连接」。底栏显示绿色「已连接」后，点击状态可查看助手类型、版本（Go 版）并检测连接。
+### macOS 提示无法验证开发者
 
-所有安装包都在扩展内，下载助手时无需访问外部服务器。当前为开发者分发版，尚未进行 Apple 公证或 Windows 发布者签名，系统可能阻止运行。请核实来源并遵循所在组织的安装策略。默认支持 Google Chrome 标准用户数据目录，其他 Chromium 浏览器、自定义用户数据目录和沙盒发行版可能需要单独配置。
+当前助手尚未完成 Apple 公证或 Windows 发布者签名。请遵守设备管理策略。仅在确认下载来源和文件完整性后，按 [Apple 指引](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)操作。尝试打开后的一小时内，前往「系统设置 → 隐私与安全性 → 安全性」，找到 GitDeck-Setup，点击「仍要打开」，验证身份并确认。若提示文件损坏或含恶意软件，请停止安装。
 
-### 更新与卸载
+### 更新、迁移与卸载
 
-关闭所有 GitDeck 标签页，运行新版安装程序即可更新。要移除 Go 助手，在解压目录的终端运行 `./GitDeck-Setup --uninstall`，Windows PowerShell 使用 `.\GitDeck-Setup.exe --uninstall`。Chrome 扩展可在扩展管理页移除。助手卸载会保留仓库与最近记录。
+关闭 GitDeck 标签页，运行对应版本的安装程序即可更新。原开发版已安装 Go 助手的用户可继续使用。旧的本机 HTTP 入口已移除，原项目仓库可在扩展中重新打开。旧数据不会自动迁移或删除。
 
-旧版 Node.js 助手仍然可用。macOS、Linux 的开发者可用 `npm run helper:install` 或 `npm run helper:uninstall` 单独管理旧助手。若已有旧助手，可以关闭 GitDeck 标签页，直接运行对应平台的 Go 安装程序切换注册。原 Node.js 文件会保留，两个版本共用扩展版数据目录。
+在解压目录执行 `./GitDeck-Setup --uninstall`，Windows PowerShell 执行 `.\GitDeck-Setup.exe --uninstall`。扩展可在 Chrome 的扩展管理页移除。助手卸载保留仓库及最近记录。默认支持 Google Chrome 标准用户目录，其他 Chromium 浏览器、自定义用户目录及沙盒环境可能需要额外配置。
 
-### 数据如何传输
+## 构建
 
-- 扩展页面 → 扩展后台 Service Worker → 本地 Go 助手（兼容原 Node.js 助手）→ 系统 Git。页面仅加载扩展包内的资源，禁止直接发起网络连接。拉取、推送等远程操作仍由 Git 访问配置的远程仓库。
-- 扩展只申请 `nativeMessaging` 权限。后台只接收本扩展页面的请求，助手清单仅允许本项目固定的扩展 ID。助手仅接收预定义操作。打开仓库后，后续 Git 请求使用助手分配的临时仓库 ID。
-- 同一浏览器配置下的多个标签页共用助手。同一仓库有写操作时会拒绝新的写操作。最后一个标签页关闭并处理完待办请求后，后台断开助手连接。连接异常时不会自动重放写操作，请重新连接后先检查仓库状态。
-- 请求最多 1 MiB。超过 384 KiB 的结果按字节分块传输，组装后总大小上限为 32 MiB。
-- Go 助手部署在 `~/.gitdeck/native-go`，旧 Node.js 助手位于 `~/.gitdeck/native-host`。注册文件名为 `com.gitdeck.helper.json`，macOS 位于 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`，Linux 默认位于 `~/.config/google-chrome/NativeMessagingHosts`。Windows 使用当前用户的 `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.gitdeck.helper`。详见 [Chrome Native Messaging 文档](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)。
+建议使用 Node.js 22.14 或更高版本和 Git。首次在项目根目录执行 `npm ci`。macOS 可双击「安装 GitDeck 扩展.command」定位加载目录，或双击「构建 Chrome 扩展.command」生成离线包和首次上架的草稿包。
 
-## 启动本地 HTTP 版
+| 命令 | 产物和用途 |
+| --- | --- |
+| `npm run build:extension` | 生成 `dist-extension/`，用于本地加载 |
+| `npm run build` | 生成本地加载目录和 `GitDeck-Chrome.zip`，内含六份助手 |
+| `npm run build:draft` | 生成 `GitDeck-Store-Draft.zip`，首次创建商店商品时获取 ID，勿提交审核 |
+| `npm run build:store -- <商品ID>` | 生成 `GitDeck-Store.zip` 和单独发布的商店助手，需要 Go 1.25+ |
+| `npm run build:helpers` | 从 `native/` 重建 `helper/packages/` 中的离线助手和校验清单，需要 Go 1.25+ |
 
-在这台 Mac 上双击 `GitDeck.app`，会打开独立的 Chrome 窗口。可以把应用复制到「应用程序」文件夹。启动器内置了构建好的页面和后端代码，使用本机安装的 Node.js、Git 和 Google Chrome。
+构建不会安装助手或上传文件。修改助手、协议、开发公钥、版本或示例数据后，先重建离线助手。构建会核对版本、来源、平台和文件摘要。详细步骤见 [Chrome 网上应用店上架指南](docs/chrome-web-store.md) 和 [隐私政策草稿](docs/privacy.md)。
 
-也可以双击 `启动GitDeck.command` 从源码构建，或在项目根目录执行以下命令。
+## 架构
 
-```sh
-npm ci
-npm start
-```
+- 扩展页面通过扩展 Service Worker 调用 [Chrome Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)。Go 助手与 Chrome 通过标准输入输出交换消息，调用系统 Git。页面的连接策略为 `connect-src 'none'`。
+- 扩展只申请 `nativeMessaging` 权限。后台只接收自身页面的请求。助手注册清单和程序都校验扩展来源。打开仓库后，Git 操作使用连接内有效的临时仓库 ID。
+- 同一版本的多个标签页共用助手，拒绝同一仓库的并发写操作。最后一个标签页关闭且请求处理完毕后断开。中断后请重新检查仓库状态，应用不会自动重放写操作。
+- 请求上限为 1 MiB。超过 384 KiB 的结果分块传输，组装后上限为 32 MiB。
 
-默认地址为 [http://127.0.0.1:4317](http://127.0.0.1:4317)。启动时会复用已在该端口运行的 GitDeck。修改源码后请先停止原服务。关闭窗口后服务仍在运行，点右上角「设置 → 停止本地服务」可退出。前台运行时也可以在终端按 Ctrl+C。
+| 发行方式 | 助手注册名 | 安装目录 | 示例仓库和最近记录 |
+| --- | --- | --- | --- |
+| 离线 | `com.gitdeck.helper` | `~/.gitdeck/native-go` | `~/.gitdeck/extension` |
+| 商店 | `com.gitdeck.helper.store` | `~/.gitdeck/native-go-store` | `~/.gitdeck/extension-store` |
+
+macOS 注册文件在 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`，Linux 默认在 `~/.config/google-chrome/NativeMessagingHosts`。Windows 使用 `HKCU\Software\Google\Chrome\NativeMessagingHosts` 下的对应注册名。
 
 ## 使用
 
@@ -49,7 +56,7 @@ npm start
 - 在侧栏「搜索分支或标签」中输入名称片段，可以同时筛选本地分支、远程分支和标签。支持输入 `origin/main` 等完整名称，搜索时忽略大小写。按 Esc 清空侧栏搜索。
 - 提交历史中的「所有分支」下拉框有独立搜索框，可以直接输入，按上下键选择后用回车确认。选择分支只会筛选历史，不会切换工作区。
 - 在右上角「设置 → 界面主题」选择暗色或明亮。切换即时生效，浏览器会保存选择。
-- 点击右上角刷新和设置之间的语言图标，选择简体中文、English、日本語或 한국어。默认使用简体中文，切换后立即生效，扩展版和 HTTP 版分别记住选择。助手未连接时也可以切换语言。Chrome 扩展菜单的提示和扩展说明跟随 Chrome 的界面语言。
+- 点击右上角刷新和设置之间的语言图标，选择简体中文、English、日本語或 한국어。默认使用简体中文，切换后立即生效，浏览器会记住选择。助手未连接时也可以切换语言。Chrome 扩展菜单的提示和扩展说明跟随 Chrome 的界面语言。
 - 语言设置只影响界面、日期时间和 GitDeck 自身的提示。仓库里的提交信息、分支名、文件内容及 Git 命令的原始输出保留原文。
 - 单击分支筛选历史，右键或点击分支旁的省略号切换、合并、比较或删除分支。只提供 Git 的安全删除。拉取使用 `--ff-only`，两端有分叉时请先获取并检查远程分支。推送前可确认远程和目标分支。
 - 右键本地或远程分支，选择「与当前分支比较」或「与当前工作区比较」。在比较窗口中可以搜索并切换左右两端。箭头从基准指向目标，点「交换方向」即可反向查看文件状态、增删统计与代码差异。比较不会切换分支或改动暂存区。
@@ -62,27 +69,19 @@ npm start
 
 请只打开可信仓库。应用沿用系统 Git 的身份、凭据助手、SSH 配置和 Git 钩子。远程操作需要本机已经配置好凭据，应用不会弹出终端密码输入框。打开真实项目后，暂存、提交、回滚、同步等操作会直接影响对应仓库。
 
-扩展版的默认数据目录为 `~/.gitdeck/extension`，HTTP 版为 `~/.gitdeck`。两者分别保存示例仓库和 `recent.json`，打开同一真实项目时共享该项目的 Git 状态。界面偏好保存在浏览器本地，未提交的消息草稿保存在当前标签页会话中。可用 `GITDECK_HOME` 指定其他数据目录。`PORT` 仅用于 HTTP 版，Mac 应用启动日志在 `~/.gitdeck/launcher.log`。
+助手在数据目录保存示例仓库和 `recent.json`，可通过 `GITDECK_HOME` 覆盖数据目录。界面偏好存储在浏览器本地，提交消息草稿保存在当前标签页会话。两个发行版本访问同一真实仓库时共享 Git 状态，请避免同时写入。
 
 历史默认加载 250 条，最多展示 5000 条。搜索在最近 15000 条提交中匹配。合并提交按第一父提交展示差异，重命名按删除和新增显示。二进制文件和超过 2 MB 的补丁不提供逐行预览。
 
 ## 开发与测试
 
-界面文案以简体中文为键，通过 `t()` 查找 `src/locales` 下的译文。动态内容使用具名占位符，例如 `{branch}`。Chrome 扩展元数据在 `extension/_locales` 中维护。`npm test` 会检查界面和应用错误的译文覆盖以及各语言的占位符。
-
-源码构建使用 Node.js 22.14 和 Git。先运行 `npm ci`，再运行 `npm run build:extension` 生成 `dist-extension`，或在 macOS 双击 `安装 GitDeck 扩展.command`。这些步骤不会注册助手。运行 `npm run pack:extension` 生成可分发的 `GitDeck-Chrome.zip`。
-
-`native/` 是 Go 助手源码。构建扩展会校验 `helper/packages/` 中的预编译包。修改助手、协议、扩展 ID、版本或示例数据后，在已安装 Go 1.25+ 和 zip 的 macOS/Linux 上执行 `npm run build:helpers` 重新生成六个安装包及校验清单。助手使用 Go 标准库和 Windows 注册表模块，运行时直接调用系统 Git。
+界面文案使用简体中文作为键，通过 `t()` 查找 `src/locales` 中的译文。动态内容使用具名占位符，例如 `{branch}`。商店元数据在 `extension/_locales` 中维护。
 
 ```sh
 npm test
-npm run build:extension
+(cd native && go vet ./... && go test ./...)
 ./node_modules/.bin/playwright-core install chromium --no-shell
 npm run test:extension
-npm run test:helper
-(cd native && go test ./...)
-npm run test:browser
-npm run pack:mac
 ```
 
-测试使用临时 Git 仓库和本地裸仓库。`build:extension` 只构建扩展，不注册助手。`test:extension` 使用独立的 Chromium 临时配置和临时 Node.js 助手，覆盖缺少助手、重新连接、多标签页、大文件分块及 Git 操作。`test:helper` 还会在 macOS/Linux 上从扩展内下载并解压本机 Go 安装包，在临时用户目录安装、自动重连、执行同一流程并卸载。`test:browser` 使用 Chrome 验证 HTTP 版。打包命令仅适用于 macOS，生成本机签名的 HTTP 版 GitDeck.app。要手动运行 HTTP 构建结果，可先执行 `npm run build`，再执行 `npm run serve`。
+`npm test` 校验译文、消息协议和使用实际 Go 助手的 Git 操作。macOS/Linux 的浏览器测试使用临时 Chromium 配置和本地裸仓库，覆盖助手下载、安装、授权指引、自动重连、仓库操作、多标签页、分块和卸载。
