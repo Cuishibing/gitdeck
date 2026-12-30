@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { CHANNEL, MAX_RESPONSE, REPOSITORY_METHODS } from '../extension/protocol.js'
 
 export const isExtension = import.meta.env.MODE === 'extension'
@@ -82,6 +83,12 @@ async function httpRequest(route, params) {
   return data
 }
 
-export function request(route, params = {}) {
-  return isExtension ? nativeRequest(route, params) : httpRequest(route, params)
+export async function request(route, params = {}) {
+  try {
+    return await (isExtension ? nativeRequest(route, params) : httpRequest(route, params))
+  } catch (error) {
+    // The helper and HTTP server share the same application error messages.
+    // Unknown messages (e.g. Git stderr) pass through unchanged.
+    throw new Error(t(error.message), { cause: error })
+  }
 }

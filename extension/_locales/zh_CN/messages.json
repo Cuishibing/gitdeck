@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "通过本机 Git 查看历史、比较代码并管理分支。需要 GitDeck 本地助手。"
+  },
+  "open": {
+    "message": "打开 GitDeck"
+  }
+}

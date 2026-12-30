@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import React, { useEffect, useState, useRef, useContext, createContext } from 'react'
 import {
   X,
@@ -64,7 +65,7 @@ export function Modal({ title, header, children, close, width = 440, className =
       <section role="dialog" aria-label={title} style={{ width }} className={'modal ' + className}>
         <div className="modal-head">
           {header ?? <h2>{title}</h2>}
-          <IconButton label="关闭" icon={X} onClick={close} />
+          <IconButton label={t('关闭')} icon={X} onClick={close} />
         </div>
         {children}
       </section>
@@ -142,21 +143,21 @@ export function Item({ icon: Icon, label, children, danger, ...props }) {
     </button>
   )
 }
-export function CopyButton({ value, label = '复制哈希' }) {
+export function CopyButton({ value, label = t('复制哈希') }) {
   const [done, set] = useState(false)
   const { notify } = useApp()
   return (
     <IconButton
       size={14}
       icon={done ? Check : Copy}
-      label={done ? '已复制' : label}
+      label={done ? t('已复制') : label}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value)
           set(true)
           setTimeout(() => set(false), 1300)
         } catch {
-          notify('无法访问剪贴板', true)
+          notify(t('无法访问剪贴板'), true)
         }
       }}
     />
@@ -178,24 +179,6 @@ export function Avatar({ name, large = false }) {
     <span className={'avatar ' + (large ? 'large' : '')} style={{ background: color + '28', color }}>
       {text.toUpperCase()}
     </span>
-  )
-}
-export function relativeTime(time) {
-  const min = Math.floor((Date.now() - time) / 60000)
-  if (min < 0) return dateTime(time).slice(5, 10)
-  if (min < 1) return '刚刚'
-  if (min < 60) return min + ' 分钟前'
-  if (min < 1440) return Math.floor(min / 60) + ' 小时前'
-  if (min < 43200) return Math.floor(min / 1440) + ' 天前'
-  return dateTime(time).slice(0, 10)
-}
-export function dateTime(t) {
-  const d = new Date(t)
-  const pad = (n) => String(n).padStart(2, '0')
-  return (
-    [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-') +
-    ' ' +
-    [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(':')
   )
 }
 export function Badge({ r, color }) {
@@ -266,13 +249,13 @@ export function FileTreeControls({ tree, selectedPath }) {
     <>
       <IconButton
         icon={tree.flat ? ListTree : List}
-        label={tree.flat ? '切换为树状视图' : '切换为列表视图'}
+        label={tree.flat ? t('切换为树状视图') : t('切换为列表视图')}
         onClick={() => tree.toggleView(selectedPath)}
       />
       {!tree.flat && (
         <IconButton
           icon={tree.collapsed ? ChevronsUpDown : ChevronsDownUp}
-          label={tree.collapsed ? '全部展开' : '全部折叠'}
+          label={tree.collapsed ? t('全部展开') : t('全部折叠')}
           onClick={tree.toggleAll}
         />
       )}

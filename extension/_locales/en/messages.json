@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Browse history, compare code and manage branches with your local Git installation. Requires the GitDeck helper."
+  },
+  "open": {
+    "message": "Open GitDeck"
+  }
+}

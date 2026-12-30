@@ -24,14 +24,13 @@ import {
   FileName,
   Badge,
   Avatar,
-  relativeTime,
-  dateTime,
   CopyButton,
   Item,
   Pop,
   useData,
 } from './ui'
 
+import { t, relativeTime, dateTime } from './i18n'
 import { RefMenu } from './RefSearch'
 const colors = Array.from({ length: 6 }, (_, index) => 'var(--lane-' + index + ')')
 export function graphRows(list) {
@@ -124,50 +123,57 @@ function Detail({ c, select, hide }) {
   return (
     <section className="details">
       <div className="pane-head">
-        <h2>提交详情</h2>
+        <h2>{t('提交详情')}</h2>
         <span className="grow" />
         {c && (
-          <Pop className="icon" align="right" label="更多提交操作" trigger={<Ellipsis size={18} />}>
+          <Pop className="icon" align="right" label={t('更多提交操作')} trigger={<Ellipsis size={18} />}>
             <Item
               icon={GitBranchPlus}
-              label="从此提交新建分支"
-              onClick={() => dialog({ op: 'branch', id: c.id, title: '新建分支' })}
+              label={t('从此提交新建分支')}
+              onClick={() => dialog({ op: 'branch', id: c.id, title: t('新建分支') })}
             />
             {c.id !== r.head && (
-              <Item icon={GitCompareArrows} label="与 HEAD 比较" onClick={() => compare(r.head, c.id)} />
+              <Item
+                icon={GitCompareArrows}
+                label={t('与 HEAD 比较')}
+                onClick={() => compare(r.head, c.id)}
+              />
             )}
             <Item
               icon={Tag}
-              label="创建标签"
-              onClick={() => dialog({ op: 'tag', id: c.id, title: '创建标签' })}
+              label={t('创建标签')}
+              onClick={() => dialog({ op: 'tag', id: c.id, title: t('创建标签') })}
             />
             {c.parents.length < 2 && (
               <>
                 <hr />
                 <Item
                   icon={Cherry}
-                  label="拣选到当前分支"
+                  label={t('拣选到当前分支')}
                   disabled={c.id === r.head}
                   onClick={() =>
                     dialog({
                       op: 'pick',
-                      title: '拣选提交',
+                      title: t('拣选提交'),
                       id: c.id,
-                      text: '将 “' + c.title + '” 的更改应用到 ' + r.current + ' 并创建提交。',
-                      ok: '拣选',
+                      text: t('将 “{title}” 的更改应用到 {branch} 并创建提交。', {
+                        title: c.title,
+                        branch: r.current,
+                      }),
+                      ok: t('拣选'),
                     })
                   }
                 />
                 <Item
                   icon={Undo2}
-                  label="还原此提交"
+                  label={t('还原此提交')}
                   onClick={() =>
                     dialog({
                       op: 'revert',
-                      title: '还原提交',
+                      title: t('还原提交'),
                       id: c.id,
-                      text: '创建新提交以撤销 “' + c.title + '” 的更改。',
-                      ok: '还原',
+                      text: t('创建新提交以撤销 “{title}” 的更改。', { title: c.title }),
+                      ok: t('还原'),
                     })
                   }
                 />
@@ -175,10 +181,10 @@ function Detail({ c, select, hide }) {
             )}
           </Pop>
         )}
-        <IconButton icon={PanelRight} label="收起提交详情" onClick={hide} />
+        <IconButton icon={PanelRight} label={t('收起提交详情')} onClick={hide} />
       </div>
       {!c ? (
-        <div className="empty">请选择一条提交</div>
+        <div className="empty">{t('请选择一条提交')}</div>
       ) : (
         <div className="detail-scroll">
           <div className="summary">
@@ -192,18 +198,18 @@ function Detail({ c, select, hide }) {
               </div>
             </div>
             <dl>
-              <dt>哈希</dt>
+              <dt>{t('哈希')}</dt>
               <dd>
                 <code className="accent" title={c.id}>
                   {c.id.slice(0, 8)}
                 </code>
                 <CopyButton value={c.id} />
               </dd>
-              <dt>时间</dt>
+              <dt>{t('时间')}</dt>
               <dd>{dateTime(c.time)}</dd>
               {!!c.parents.length && (
                 <>
-                  <dt>父提交</dt>
+                  <dt>{t('父提交')}</dt>
                   <dd>
                     {c.parents.map((p) => (
                       <button key={p} title={p} className="hash-link" onClick={() => select(p)}>
@@ -216,7 +222,7 @@ function Detail({ c, select, hide }) {
             </dl>
           </div>
           <div className="files-head row">
-            <h2>变更文件</h2>
+            <h2>{t('变更文件')}</h2>
             <span className="count">{files.length}</span>
             <span className="grow" />
             <FileTreeControls tree={tree} />
@@ -252,7 +258,7 @@ function Detail({ c, select, hide }) {
               </div>
             </>
           )}
-          {data && !files.length && <p className="muted">相对第一父提交没有文件变更</p>}
+          {data && !files.length && <p className="muted">{t('相对第一父提交没有文件变更')}</p>}
         </div>
       )}
     </section>
@@ -312,7 +318,7 @@ export default function History() {
       setQuery(id)
       setNoMerge(false)
       setMine(false)
-      notify('正在按提交哈希查找')
+      notify(t('正在按提交哈希查找'))
       return
     }
     setSelected(id)
@@ -345,14 +351,14 @@ export default function History() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const branchName = r.refs.find((b) => b.full === branch)?.name || '所有分支'
+  const branchName = r.refs.find((b) => b.full === branch)?.name || t('所有分支')
   return (
     <>
       <section className="history">
         <div className="pane-head history-head">
-          <h1>提交历史</h1>
+          <h1>{t('提交历史')}</h1>
           <Pop
-            label="筛选分支"
+            label={t('筛选分支')}
             className="select"
             trigger={
               <>
@@ -377,7 +383,8 @@ export default function History() {
             <input
               value={query}
               ref={search}
-              placeholder="搜索提交、作者或哈希"
+              aria-label={t('搜索提交、作者或哈希')}
+              placeholder={t('搜索提交、作者或哈希')}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
@@ -387,26 +394,30 @@ export default function History() {
               }}
             />
             {query ? (
-              <IconButton icon={X} size={13} label="清空搜索" onClick={() => setQuery('')} />
+              <IconButton icon={X} size={13} label={t('清空搜索')} onClick={() => setQuery('')} />
             ) : (
               <span className="key">⌘ F</span>
             )}
           </label>
           <Pop
-            label="筛选提交"
+            label={t('筛选提交')}
             align="right"
             className={'icon ' + (noMerge || mine ? 'active' : '')}
             trigger={<SlidersHorizontal size={17} />}
           >
-            <Item label="隐藏合并提交" onClick={() => setNoMerge(!noMerge)}>
+            <Item label={t('隐藏合并提交')} onClick={() => setNoMerge(!noMerge)}>
               {noMerge && <Check size={14} />}
             </Item>
-            <Item label="仅当前分支" disabled={!r.current || !r.head} onClick={() => setMine(!mine)}>
+            <Item
+              label={t('仅当前分支')}
+              disabled={!r.current || !r.head}
+              onClick={() => setMine(!mine)}
+            >
               {mine && <Check size={14} />}
             </Item>
             <hr />
             <Item
-              label="清除筛选"
+              label={t('清除筛选')}
               onClick={() => {
                 setNoMerge(false)
                 setMine(false)
@@ -416,16 +427,16 @@ export default function History() {
             />
           </Pop>
           {hidden && (
-            <IconButton label="展开提交详情" icon={PanelRight} onClick={() => setHidden(false)} />
+            <IconButton label={t('展开提交详情')} icon={PanelRight} onClick={() => setHidden(false)} />
           )}
         </div>
         <div className="history-table" style={{ '--graph': width + 'px', '--height': height + 'px' }}>
           <div className="columns labels">
-            <span>分支图</span>
-            <span>提交信息</span>
-            <span>作者</span>
-            <span className="short-hash">哈希</span>
-            <span>时间</span>
+            <span>{t('分支图')}</span>
+            <span>{t('提交信息')}</span>
+            <span>{t('作者')}</span>
+            <span className="short-hash">{t('哈希')}</span>
+            <span>{t('时间')}</span>
           </div>
           <div className="history-scroll" ref={scroll}>
             {error ? (
@@ -433,7 +444,7 @@ export default function History() {
             ) : !list.length ? (
               <div className="empty">
                 <HistoryIcon size={34} />
-                {!result ? '读取历史…' : filtered ? '没有匹配的提交' : '暂无提交'}
+                {!result ? t('读取历史…') : filtered ? t('没有匹配的提交') : t('暂无提交')}
                 {filtered && (
                   <button
                     className="link"
@@ -442,7 +453,7 @@ export default function History() {
                       setNoMerge(false)
                     }}
                   >
-                    清除筛选
+                    {t('清除筛选')}
                   </button>
                 )}
               </div>
@@ -493,7 +504,7 @@ export default function History() {
             )}
             {result?.more && (
               <button className="more" onClick={() => setLimit((n) => n + 250)}>
-                加载更多提交
+                {t('加载更多提交')}
               </button>
             )}
           </div>

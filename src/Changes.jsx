@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
   ArrowLeftRight,
@@ -37,7 +38,14 @@ import {
 
 import { RefMenu } from './RefSearch'
 
-export const WORKTREE = { id: 'worktree', full: 'worktree', kind: 'worktree', name: '当前工作区' }
+export const WORKTREE = {
+  id: 'worktree',
+  full: 'worktree',
+  kind: 'worktree',
+  get name() {
+    return t('当前工作区')
+  },
+}
 
 function parseDiff(raw) {
   const result = []
@@ -124,8 +132,14 @@ function Diff({ file, id, base, staged = false, comparison, options, refreshKey 
   const lang = lines.length < 2000 && hljs.getLanguage(language) ? language : null
   const added = lines.filter((x) => x.op === '+').length,
     deleted = lines.filter((x) => x.op === '-').length
-  const left = comparison ? comparison.left.name : id ? '父提交' : staged ? 'HEAD' : '暂存区'
-  const right = comparison ? comparison.right.name : id ? id.slice(0, 8) : staged ? '暂存区' : '工作区'
+  const left = comparison ? comparison.left.name : id ? t('父提交') : staged ? 'HEAD' : t('暂存区')
+  const right = comparison
+    ? comparison.right.name
+    : id
+      ? id.slice(0, 8)
+      : staged
+        ? t('暂存区')
+        : t('工作区')
   return (
     <div className="diff">
       <div className="pane-head">
@@ -138,33 +152,33 @@ function Diff({ file, id, base, staged = false, comparison, options, refreshKey 
         <span className="grow" />
         <IconButton
           icon={RemoveFormatting}
-          label="忽略空白变更"
+          label={t('忽略空白变更')}
           className={ignoreSpace ? 'active' : ''}
           onClick={() => setIgnore(!ignoreSpace)}
         />
         <IconButton
           icon={full ? FoldVertical : UnfoldVertical}
-          label={full ? '仅显示差异附近' : '展开全部上下文'}
+          label={full ? t('仅显示差异附近') : t('展开全部上下文')}
           className={full ? 'active' : ''}
           onClick={() => setFull(!full)}
         />
         <i className="divider" />
         <IconButton
           icon={Columns2}
-          label="并排视图"
+          label={t('并排视图')}
           className={!unified ? 'active' : ''}
           onClick={() => configure('unified', false)}
         />
         <IconButton
           icon={Rows2}
-          label="统一视图"
+          label={t('统一视图')}
           className={unified ? 'active' : ''}
           onClick={() => configure('unified', true)}
         />
       </div>
       {data?.conflict ? (
         <div className="conflict">
-          <p>请在本地编辑器处理冲突后暂存文件，或选用一侧的完整文件再暂存。</p>
+          <p>{t('请在本地编辑器处理冲突后暂存文件，或选用一侧的完整文件再暂存。')}</p>
           <div className="row">
             {['ours', 'theirs'].map((op, i) => (
               <button
@@ -174,22 +188,24 @@ function Diff({ file, id, base, staged = false, comparison, options, refreshKey 
                   dialog({
                     op,
                     paths: [file.path],
-                    title: '解决冲突',
-                    text: '用' + (i ? '传入' : '当前') + '版本覆盖 ' + file.path + ' 的工作区内容？',
-                    ok: '覆盖',
+                    title: t('解决冲突'),
+                    text: i
+                      ? t('用传入版本覆盖 {path} 的工作区内容？', { path: file.path })
+                      : t('用当前版本覆盖 {path} 的工作区内容？', { path: file.path }),
+                    ok: t('覆盖'),
                     danger: true,
                   })
                 }
               >
-                {i ? '使用传入版本' : '使用当前版本'}
+                {i ? t('使用传入版本') : t('使用当前版本')}
               </button>
             ))}
             <button
               className="primary"
               disabled={busy}
-              onClick={() => act({ op: 'stage', paths: [file.path] }, '已暂存文件')}
+              onClick={() => act({ op: 'stage', paths: [file.path] }, t('已暂存文件'))}
             >
-              标记为已解决
+              {t('标记为已解决')}
             </button>
           </div>
           <pre>{data.content}</pre>
@@ -217,14 +233,14 @@ function Diff({ file, id, base, staged = false, comparison, options, refreshKey 
               <div className="empty">
                 <FileDiff size={32} />
                 {!data
-                  ? '正在读取差异…'
+                  ? t('正在读取差异…')
                   : data.raw?.includes('Binary files')
-                    ? '二进制文件无法显示文本差异'
+                    ? t('二进制文件无法显示文本差异')
                     : data.raw?.length >= 2000000
-                      ? '差异超过 2 MB，请使用本地编辑器查看'
+                      ? t('差异超过 2 MB，请使用本地编辑器查看')
                       : data.submodule
-                        ? '嵌套仓库或子模块'
-                        : '没有可显示的文本差异'}
+                        ? t('嵌套仓库或子模块')
+                        : t('没有可显示的文本差异')}
               </div>
             ) : (
               <table className="code-table">
@@ -282,7 +298,7 @@ function CompareEndpoint({ side, value, other, change }) {
   return (
     <Pop
       className="select compare-select"
-      label={side + '比较对象'}
+      label={side}
       title={value.name + (value.kind === 'worktree' ? '' : ' · ' + value.id)}
       trigger={
         <>
@@ -307,24 +323,24 @@ function CompareHeader({ diff, setDiff, refresh }) {
   return (
     <div className="row compare-header">
       <CompareEndpoint
-        side="左侧"
+        side={t('左侧比较对象')}
         value={left}
         other={right}
         change={(value) => setDiff({ ...diff, left: value })}
       />
       <ArrowRight size={17} className="muted" />
       <CompareEndpoint
-        side="右侧"
+        side={t('右侧比较对象')}
         value={right}
         other={left}
         change={(value) => setDiff({ ...diff, right: value })}
       />
       <button className="swap" onClick={() => setDiff({ ...diff, left: right, right: left })}>
         <ArrowLeftRight size={15} />
-        交换方向
+        {t('交换方向')}
       </button>
       {(left.id === WORKTREE.id || right.id === WORKTREE.id) && (
-        <IconButton icon={RefreshCw} label="刷新工作区比较" onClick={refresh} />
+        <IconButton icon={RefreshCw} label={t('刷新工作区比较')} onClick={refresh} />
       )}
     </div>
   )
@@ -364,14 +380,14 @@ export function DiffModal() {
       {!file ? (
         <div className={'empty ' + (error ? 'danger' : '')}>
           <FileDiff size={32} />
-          {error || (loading ? '正在比较…' : '两侧文件内容相同')}
+          {error || (loading ? t('正在比较…') : t('两侧文件内容相同'))}
         </div>
       ) : (
         <div className="diff-layout">
           <div className="diff-files">
             <div className="compare-summary">
               <div className="row">
-                <strong>变更文件</strong>
+                <strong>{t('变更文件')}</strong>
                 <span className="count">{files.length}</span>
                 <span className="grow" />
                 <FileTreeControls tree={tree} selectedPath={file.path} />
@@ -422,7 +438,7 @@ function ChangeGroup({ name, items, selected, select, stage, conflict = false })
   const toggle = (list) =>
     act(
       { op: stage ? 'unstage' : 'stage', paths: list.map((f) => f.path) },
-      stage ? '已取消暂存' : '已暂存更改'
+      stage ? t('已取消暂存') : t('已暂存更改')
     )
   return (
     <div className="change-group">
@@ -435,7 +451,7 @@ function ChangeGroup({ name, items, selected, select, stage, conflict = false })
         {!conflict && (
           <IconButton
             icon={stage ? Minus : Plus}
-            label={stage ? '全部取消暂存' : '全部暂存'}
+            label={stage ? t('全部取消暂存') : t('全部暂存')}
             disabled={!items.length || busy}
             onClick={() => toggle(items)}
           />
@@ -446,7 +462,9 @@ function ChangeGroup({ name, items, selected, select, stage, conflict = false })
           <div className={'change row ' + (selected === f ? 'selected' : '')} key={f.path}>
             {!conflict && (
               <input
-                aria-label={(stage ? '取消暂存 ' : '暂存 ') + f.path}
+                aria-label={
+                  stage ? t('取消暂存 {path}', { path: f.path }) : t('暂存 {path}', { path: f.path })
+                }
                 type="checkbox"
                 checked={!!stage}
                 disabled={busy}
@@ -463,15 +481,15 @@ function ChangeGroup({ name, items, selected, select, stage, conflict = false })
               <IconButton
                 icon={Undo2}
                 size={14}
-                label="回滚未暂存的更改"
+                label={t('回滚未暂存的更改')}
                 onClick={() =>
                   dialog({
                     op: 'discard',
                     paths: [f.path],
-                    title: '回滚更改',
-                    text: '丢弃 ' + f.path + ' 中未暂存的修改？此操作无法撤销。',
+                    title: t('回滚更改'),
+                    text: t('丢弃 {path} 中未暂存的修改？此操作无法撤销。', { path: f.path }),
                     danger: true,
-                    ok: '回滚',
+                    ok: t('回滚'),
                   })
                 }
               />
@@ -512,13 +530,14 @@ export function Changes() {
   async function commit(e) {
     e.preventDefault()
     if (!staged.length || !message.trim() || busy || conflicts.length) return
-    if (await act({ op: 'commit', message }, '已提交到 ' + (r.current || 'HEAD'))) update('')
+    if (await act({ op: 'commit', message }, t('已提交到 {branch}', { branch: r.current || 'HEAD' })))
+      update('')
   }
   return (
     <section className="changes">
       <div className="commit-pane">
         <div className="pane-head">
-          <h1>本地更改</h1>
+          <h1>{t('本地更改')}</h1>
           <span className="count">{r.changes.length}</span>
         </div>
         <div className="groups">
@@ -526,24 +545,24 @@ export function Changes() {
             <ChangeGroup
               items={conflicts}
               conflict
-              name="合并冲突"
+              name={t('合并冲突')}
               selected={selected}
               select={select}
             />
           )}
-          <ChangeGroup items={work} name="未暂存" selected={selected} select={select} />
-          <ChangeGroup items={staged} stage name="已暂存" selected={selected} select={select} />
+          <ChangeGroup items={work} name={t('未暂存')} selected={selected} select={select} />
+          <ChangeGroup items={staged} stage name={t('已暂存')} selected={selected} select={select} />
         </div>
         <form className="commit-form" onSubmit={commit}>
           <div className="row">
             <GitBranch size={15} />
             <span className="ellipsis">{r.current || r.head.slice(0, 8)}</span>
             <span className="grow" />
-            <small>已暂存 {staged.length} 个文件</small>
+            <small>{t('已暂存 {count} 个文件', { count: staged.length })}</small>
           </div>
           <textarea
             value={message}
-            placeholder="输入提交信息…"
+            placeholder={t('输入提交信息…')}
             onChange={(e) => update(e.target.value)}
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') commit(e)
@@ -554,7 +573,8 @@ export function Changes() {
             disabled={!staged.length || !message.trim() || busy || !!conflicts.length}
           >
             <GitCommitHorizontal size={17} />
-            提交<span>⌘ ↵</span>
+            {t('提交')}
+            <span>⌘ ↵</span>
           </button>
         </form>
       </div>
@@ -563,7 +583,7 @@ export function Changes() {
       ) : (
         <div className="empty grow">
           <FileCheck2 size={40} />
-          工作区干净，没有待提交的更改
+          {t('工作区干净，没有待提交的更改')}
         </div>
       )}
     </section>

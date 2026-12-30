@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import React, { useRef, useState } from 'react'
 import { Search, X, GitBranch, Check, Tag, Cloud, Files } from 'lucide-react'
 import { IconButton, Item } from './ui'
@@ -16,8 +17,8 @@ export function RefSearch({ value, onChange, autoFocus = false }) {
         ref={input}
         value={value}
         autoFocus={autoFocus}
-        aria-label={autoFocus ? '搜索下拉列表中的分支或标签' : '搜索侧栏中的分支或标签'}
-        placeholder="搜索分支或标签"
+        aria-label={autoFocus ? t('搜索下拉列表中的分支或标签') : t('搜索侧栏中的分支或标签')}
+        placeholder={t('搜索分支或标签')}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
@@ -26,7 +27,7 @@ export function RefSearch({ value, onChange, autoFocus = false }) {
       />
       {value && (
         <IconButton
-          label="清空分支搜索"
+          label={t('清空分支搜索')}
           icon={X}
           size={14}
           onClick={(event) => {
@@ -71,7 +72,7 @@ export function RefMenu({ refs, selected, choose, allowAll = true }) {
       <div className="ref-results" ref={list}>
         {allowAll && !query.trim() && (
           <>
-            <Item label="所有分支" onClick={() => choose('')}>
+            <Item label={t('所有分支')} onClick={() => choose('')}>
               {!selected && <Check size={14} />}
             </Item>
             <hr />
@@ -97,7 +98,7 @@ export function RefMenu({ refs, selected, choose, allowAll = true }) {
           </Item>
         ))}
         {!results.length && (query.trim() || !allowAll) && (
-          <div className="ref-empty">没有匹配的分支或标签</div>
+          <div className="ref-empty">{t('没有匹配的分支或标签')}</div>
         )}
       </div>
     </div>

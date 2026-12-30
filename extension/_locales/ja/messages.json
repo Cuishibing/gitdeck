@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "ローカルの Git で履歴の確認、コードの比較、ブランチの管理ができます。GitDeck ヘルパーが必要です。"
+  },
+  "open": {
+    "message": "GitDeck を開く"
+  }
+}

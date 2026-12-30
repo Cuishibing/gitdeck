@@ -66,6 +66,9 @@ try {
   await page.goto(url)
   if (extension) {
     await get('.helper-error').waitFor()
+    await get('.language-row select').selectOption('en')
+    await btn('Reconnect').waitFor()
+    await get('.language-row select').selectOption('zh-CN')
     await install(installation)
     await Promise.all([page.waitForEvent('load'), btn('重新连接').click()])
     await get('.helper-error, .repo-pick').first().waitFor({ timeout: 20000 })
@@ -80,6 +83,49 @@ try {
   }
   const sidebar = get('.sidebar-search input')
   await capture('dark')
+  const subject = await get('.details h3').innerText()
+  await btn('设置').click()
+  const languages = [
+    ['en', 'Settings', 'Close', 'Commit history', 'Compare with working tree', 'Current working tree'],
+    ['ja', '設定', '閉じる', 'コミット履歴', '作業ツリーと比較', '現在の作業ツリー'],
+    ['ko', '설정', '닫기', '커밋 기록', '작업 트리와 비교', '현재 작업 트리'],
+  ]
+  for (const [lang, settings, close, history, compare, worktree] of languages) {
+    await get('.language-row select').selectOption(lang)
+    await page.getByRole('dialog', { name: settings }).waitFor()
+    assert.equal(await get('html').getAttribute('lang'), lang)
+    await capture(lang + '-settings')
+    await btn(close).click()
+    await btn(history).waitFor()
+    assert.equal(await get('.details h3').innerText(), subject)
+    await capture(lang + '-history')
+    const overflow = await get(
+      'header, .workspace button, .open-repo, .section-title, .details .pane-head, footer'
+    ).evaluateAll((nodes) =>
+      nodes
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => [el.textContent, el.scrollWidth, el.clientWidth])
+    )
+    assert.deepEqual(overflow, [], lang + ' layout ' + JSON.stringify(overflow))
+    await get('.branch.current').click({ button: 'right' })
+    await btn(compare).click()
+    await get('.diff-modal .code-table').waitFor()
+    assert.deepEqual(await get('.diff-labels span').allTextContents(), ['main', worktree])
+    await capture(lang + '-diff')
+    await btn(close).click()
+    if (lang === 'en') {
+      await get('.open-repo').click()
+      await get('.modal input').fill(home)
+      await get('.actions .primary').click()
+      await get('.modal .danger').filter({ hasText: 'This folder is not a Git repository' }).waitFor()
+      await btn('Cancel').click()
+    }
+    await page.reload()
+    await btn(settings).click()
+    assert.equal(await get('.language-row select').inputValue(), lang)
+  }
+  await get('.language-row select').selectOption('zh-CN')
+  await btn('关闭').click()
   await get('.remote > button').click()
   await sidebar.fill(' MAIN ')
   assert.equal(await get('.branch').count(), 2)

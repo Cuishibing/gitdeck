@@ -2,14 +2,14 @@
   "manifest_version": 3,
   "name": "GitDeck",
   "version": "1.0.0",
-  "description": "通过本机 Git 查看历史、比较代码并管理分支。需要 GitDeck 本地助手。",
+  "description": "__MSG_description__",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqCeUdLhkUNsMfjcMtAWUGqKtH3fJu45HDGxYpYSc8CIE9EGsTODZ1wdM9/tZk4NBcuirzjIGgvVJP1CXoFbPz5E7rfiV17fNgIkivfUSto+eH29TwvY1NjYs7vSAMTYASqf+09pMJZtYkMcbuWPTp3SK2npPE0x6VazMBC9xyG1ZqBm9zMX7gel/B9Y/y/EBWkgx7T1amT7GWCsXyn+Wot75591dHOeWXisZCJEy8DBGGzhQ2q+BniKa9yHIuSCRpw2P0HJ5S7i8rUeesgz648L7jh2ciBCQqSCDcwKJd+OHDTcLEuHY3UxUVrDkOkfb5rDShATSmOoZGcnLjLyE7wIDAQAB",
   "permissions": ["nativeMessaging"],
   "icons": {
     "128": "icon.png"
   },
   "action": {
-    "default_title": "打开 GitDeck",
+    "default_title": "__MSG_open__",
     "default_icon": "icon.png"
   },
   "background": {
@@ -18,5 +18,6 @@
   },
   "content_security_policy": {
     "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
-  }
+  },
+  "default_locale": "zh_CN"
 }

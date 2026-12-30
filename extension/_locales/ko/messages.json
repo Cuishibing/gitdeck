@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "로컬 Git으로 기록을 확인하고 코드를 비교하며 브랜치를 관리합니다. GitDeck 도우미가 필요합니다."
+  },
+  "open": {
+    "message": "GitDeck 열기"
+  }
+}

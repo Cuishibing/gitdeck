@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Languages,
   GitCompareArrows,
   GitBranch,
   GitMerge,
@@ -41,7 +42,39 @@ import History from './History'
 import { RefSearch, matchingRefs } from './RefSearch'
 import { Changes, DiffModal, WORKTREE } from './Changes'
 import { isExtension } from './transport'
+import { t, languages, language, setLanguage } from './i18n'
 import './style.css'
+
+const savedSettings = JSON.parse(localStorage.getItem('settings') || '{}')
+setLanguage(savedSettings.language)
+
+function LanguagePicker({ configure }) {
+  return (
+    <label className="language-row row">
+      <Languages size={16} />
+      <strong>{t('语言')}</strong>
+      <select value={language} onChange={(e) => configure('language', e.target.value)}>
+        {Object.entries(languages).map(([id, name]) => (
+          <option lang={id} key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+// Allow each language to place the emphasized Git ref anywhere in the sentence.
+function RefMessage({ message, name }) {
+  const [before, after] = message.split('{ref}')
+  return (
+    <p className="break">
+      {before}
+      <strong>{name}</strong>
+      {after}
+    </p>
+  )
+}
 
 function Toolbar() {
   const { repo: r, active, dialog, refresh, act, busy, openRepo, recent } = useApp()
@@ -55,7 +88,7 @@ function Toolbar() {
       <Pop
         className="repo-pick"
         disabled={busy}
-        label="切换仓库"
+        label={t('切换仓库')}
         title={r.dir}
         trigger={
           <>
@@ -65,14 +98,14 @@ function Toolbar() {
           </>
         }
       >
-        <Item label="打开本地仓库" icon={FolderOpen} onClick={() => dialog({ type: 'open' })} />
+        <Item label={t('打开本地仓库')} icon={FolderOpen} onClick={() => dialog({ type: 'open' })} />
         <Item
-          label="初始化仓库"
+          label={t('初始化仓库')}
           icon={FolderPlus}
           onClick={() => dialog({ type: 'open', init: true })}
         />
         <hr />
-        <div className="subhead">最近打开</div>
+        <div className="subhead">{t('最近打开')}</div>
         {recent.recent.map((dir) => (
           <Item
             key={dir}
@@ -85,68 +118,76 @@ function Toolbar() {
           </Item>
         ))}
         {!recent.recent.includes(recent.demo) && (
-          <Item label="示例仓库" icon={FolderGit2} onClick={() => openRepo(recent.demo)} />
+          <Item label={t('示例仓库')} icon={FolderGit2} onClick={() => openRepo(recent.demo)} />
         )}
       </Pop>
       <i className="divider" />
       <nav>
         <button
-          title="获取远程更新 (Fetch)"
+          title={t('获取远程更新 (Fetch)')}
           disabled={!r.remotes.length || busy}
-          onClick={() => act({ op: 'fetch' }, '已获取远程更新')}
+          onClick={() => act({ op: 'fetch' }, t('已获取远程更新'))}
         >
           <CloudDownload />
-          获取
+          {t('获取')}
         </button>
         <button
-          title="仅快进拉取 (Pull)"
+          title={t('仅快进拉取 (Pull)')}
           disabled={!active?.upstream || busy}
           onClick={() =>
             dialog({
               op: 'pull',
-              title: '拉取更新',
-              text: '从 ' + active.upstream + ' 拉取到 ' + r.current + '。分支出现分叉时会停止。',
-              ok: '拉取',
+              title: t('拉取更新'),
+              text: t('从 {source} 拉取到 {target}。分支出现分叉时会停止。', {
+                source: active.upstream,
+                target: r.current,
+              }),
+              ok: t('拉取'),
             })
           }
         >
           <ArrowDown />
-          拉取
+          {t('拉取')}
         </button>
         <button
-          title="推送 (Push)"
+          title={t('推送 (Push)')}
           disabled={!r.remotes.length || !r.head || !r.current || busy}
-          onClick={() => dialog({ op: 'push', title: '推送分支', ok: '推送' })}
+          onClick={() => dialog({ op: 'push', title: t('推送分支'), ok: t('推送') })}
         >
           <ArrowUp />
-          推送
+          {t('推送')}
           {active?.track?.match(/ahead (\d+)/) && (
             <span className="ahead">{active.track.match(/ahead (\d+)/)[1]}</span>
           )}
         </button>
         <i className="divider" />
-        <button onClick={() => dialog({ op: 'branch', title: '新建分支' })} disabled={!r.head}>
+        <button onClick={() => dialog({ op: 'branch', title: t('新建分支') })} disabled={!r.head}>
           <GitBranchPlus />
-          新建分支
+          {t('新建分支')}
         </button>
         <button
-          onClick={() => dialog({ op: 'stash', title: '贮藏更改', ok: '贮藏' })}
+          onClick={() => dialog({ op: 'stash', title: t('贮藏更改'), ok: t('贮藏') })}
           disabled={!r.changes.length || !r.head}
         >
           <Archive />
-          贮藏
+          {t('贮藏')}
         </button>
       </nav>
       <span className="grow" />
       <IconButton
         icon={RefreshCw}
         size={17}
-        label="刷新仓库 (⌘R)"
+        label={t('刷新仓库 (⌘R)')}
         className={busy ? 'rotate' : ''}
         onClick={refresh}
         disabled={busy}
       />
-      <IconButton icon={Settings} size={18} label="设置" onClick={() => dialog({ type: 'settings' })} />
+      <IconButton
+        icon={Settings}
+        size={18}
+        label={t('设置')}
+        onClick={() => dialog({ type: 'settings' })}
+      />
     </header>
   )
 }
@@ -203,7 +244,9 @@ function Sidebar() {
         }}
       >
         <button
-          title={b.name + (b.upstream ? ' → ' + b.upstream : '') + ' · 点击筛选提交，右键操作分支'}
+          title={
+            b.name + (b.upstream ? ' → ' + b.upstream : '') + ' · ' + t('点击筛选提交，右键操作分支')
+          }
           onClick={() => filter(b.full)}
         >
           <Icon size={15} />
@@ -212,7 +255,7 @@ function Sidebar() {
         </button>
         <div className={'context ' + (menu === b.full ? 'force' : '')}>
           <Pop
-            label={b.name + ' 操作'}
+            label={t('{name} 操作', { name: b.name })}
             className="icon"
             align="branch-menu"
             trigger={<Ellipsis size={16} />}
@@ -220,68 +263,73 @@ function Sidebar() {
             {b.kind !== 'tags' && !current && (
               <Item
                 icon={GitBranch}
-                label="切换到此分支"
+                label={t('切换到此分支')}
                 onClick={() =>
                   dialog({
                     op: tracking ? 'track' : 'switch',
                     name: b.name,
-                    title: '切换分支',
-                    text: '切换到 ' + b.name + (tracking ? ' 并建立本地跟踪分支。' : '。'),
-                    ok: '切换',
+                    title: t('切换分支'),
+                    text: tracking
+                      ? t('切换到 {name} 并建立本地跟踪分支。', { name: b.name })
+                      : t('切换到 {name}。', { name: b.name }),
+                    ok: t('切换'),
                   })
                 }
               />
             )}
-            <Item icon={HistoryIcon} label="查看提交历史" onClick={() => filter(b.full)} />
+            <Item icon={HistoryIcon} label={t('查看提交历史')} onClick={() => filter(b.full)} />
             <Item
               icon={GitBranchPlus}
-              label="从这里新建分支"
-              onClick={() => dialog({ op: 'branch', title: '新建分支', id: b.id, from: b.name })}
+              label={t('从这里新建分支')}
+              onClick={() => dialog({ op: 'branch', title: t('新建分支'), id: b.id, from: b.name })}
             />
             {!current && r.head && (
               <Item
                 icon={GitCompareArrows}
-                label="与当前分支比较"
+                label={t('与当前分支比较')}
                 onClick={() =>
                   compare(r.refs.find((x) => x.kind === 'heads' && x.name === r.current) || r.head, b)
                 }
               />
             )}
             {b.kind !== 'tags' && (
-              <Item icon={Files} label="与当前工作区比较" onClick={() => compare(b, WORKTREE)} />
+              <Item icon={Files} label={t('与当前工作区比较')} onClick={() => compare(b, WORKTREE)} />
             )}
             {!current && r.current && (
               <Item
                 icon={GitMerge}
-                label={'合并到 ' + r.current}
+                label={t('合并到 {branch}', { branch: r.current })}
                 onClick={() =>
                   dialog({
                     op: 'merge',
                     id: b.id,
-                    title: '合并分支',
-                    text: '将 ' + b.name + ' 合并到当前分支 ' + r.current + '。',
-                    ok: '合并',
+                    title: t('合并分支'),
+                    text: t('将 {source} 合并到当前分支 {target}。', {
+                      source: b.name,
+                      target: r.current,
+                    }),
+                    ok: t('合并'),
                   })
                 }
               />
             )}
             <Item
               icon={Copy}
-              label="复制名称"
-              onClick={() => navigator.clipboard.writeText(b.name).then(() => notify('已复制名称'))}
+              label={t('复制名称')}
+              onClick={() => navigator.clipboard.writeText(b.name).then(() => notify(t('已复制名称')))}
             />
             {!current && b.kind === 'heads' && (
               <Item
                 danger
                 icon={Trash2}
-                label="删除分支"
+                label={t('删除分支')}
                 onClick={() =>
                   dialog({
                     op: 'delete',
-                    title: '删除分支',
+                    title: t('删除分支'),
                     name: b.name,
-                    text: '删除本地分支 ' + b.name + '？仅允许删除 Git 判定已合并的分支。',
-                    ok: '删除',
+                    text: t('删除本地分支 {name}？仅允许删除 Git 判定已合并的分支。', { name: b.name }),
+                    ok: t('删除'),
                     danger: true,
                   })
                 }
@@ -303,14 +351,15 @@ function Sidebar() {
     <aside>
       <div className="side-scroll">
         <div className="workspace">
-          <div className="subhead">工作区</div>
+          <div className="subhead">{t('工作区')}</div>
           <button className={view === 'changes' ? 'selected' : ''} onClick={() => switchView('changes')}>
             <Files size={17} />
-            本地更改<span className="count">{r.changes.length}</span>
+            {t('本地更改')}
+            <span className="count">{r.changes.length}</span>
           </button>
           <button className={view === 'history' ? 'selected' : ''} onClick={() => filter('')}>
             <HistoryIcon size={17} />
-            提交历史
+            {t('提交历史')}
           </button>
         </div>
         <div className="sidebar-search">
@@ -322,23 +371,23 @@ function Sidebar() {
             }}
           />
         </div>
-        {search && !matched.length && <div className="ref-empty">没有匹配的分支或标签</div>}
+        {search && !matched.length && <div className="ref-empty">{t('没有匹配的分支或标签')}</div>}
         <Section
           search={search}
-          title="本地分支"
+          title={t('本地分支')}
           count={local.length}
           extra={
             <IconButton
-              label="创建本地分支"
+              label={t('创建本地分支')}
               icon={Plus}
-              onClick={() => dialog({ op: 'branch', title: '新建分支' })}
+              onClick={() => dialog({ op: 'branch', title: t('新建分支') })}
               disabled={!r.head}
             />
           }
         >
           {local.map(branchRow)}
         </Section>
-        <Section search={search} title="远程分支" count={remote.length}>
+        <Section search={search} title={t('远程分支')} count={remote.length}>
           {r.remotes.map((name) => {
             const children = remote.filter((b) => b.name.startsWith(name + '/'))
             if (search && !children.length) return null
@@ -358,10 +407,10 @@ function Sidebar() {
             )
           })}
         </Section>
-        <Section search={search} title="标签" count={tags.length}>
+        <Section search={search} title={t('标签')} count={tags.length}>
           {tags.map(branchRow)}
         </Section>
-        <Section title="贮藏" count={r.stashes.length}>
+        <Section title={t('贮藏')} count={r.stashes.length}>
           {r.stashes.map((s) => (
             <button key={s.id + s.index} className="stash" title={s.name} onClick={() => setStash(s)}>
               <Archive size={15} />
@@ -372,7 +421,8 @@ function Sidebar() {
       </div>
       <button className="open-repo" disabled={busy} onClick={() => dialog({ type: 'open' })}>
         <FolderOpen size={16} />
-        打开仓库<span className="key">⌘ O</span>
+        {t('打开仓库')}
+        <span className="key">⌘ O</span>
       </button>
     </aside>
   )
@@ -406,12 +456,12 @@ function RepoPicker({ init = false }) {
     }
   }
   return (
-    <Modal width={580} title={initializing ? '初始化仓库' : '打开本地仓库'} close={close}>
+    <Modal width={580} title={initializing ? t('初始化仓库') : t('打开本地仓库')} close={close}>
       <form onSubmit={submit}>
         <div className="row field">
           <input
             autoFocus
-            placeholder="输入本地项目的完整路径"
+            placeholder={t('输入本地项目的完整路径')}
             value={path}
             onChange={(e) => {
               setPath(e.target.value)
@@ -419,14 +469,19 @@ function RepoPicker({ init = false }) {
             }}
           />
           <button type="button" className="secondary" onClick={() => goto(path || dir)}>
-            前往
+            {t('前往')}
           </button>
         </div>
         <div className="row browse-head">
-          <IconButton type="button" label="个人目录" icon={Home} onClick={() => goto(recent.home)} />
           <IconButton
             type="button"
-            label="上级目录"
+            label={t('个人目录')}
+            icon={Home}
+            onClick={() => goto(recent.home)}
+          />
+          <IconButton
+            type="button"
+            label={t('上级目录')}
             icon={ArrowUp}
             onClick={() => goto(data.parent)}
             disabled={!data}
@@ -443,10 +498,10 @@ function RepoPicker({ init = false }) {
               </Item>
             ))
           )}
-          {!data?.files.length && !err && <p>没有子文件夹</p>}
+          {!data?.files.length && !err && <p>{t('没有子文件夹')}</p>}
         </div>
-        <p className="muted">仅打开你信任的项目。Git 操作会使用本机配置和仓库钩子。</p>
-        {confirm && <p>确定在 {path || dir} 创建 .git 目录？</p>}
+        <p className="muted">{t('仅打开你信任的项目。Git 操作会使用本机配置和仓库钩子。')}</p>
+        {confirm && <p>{t('确定在 {path} 创建 .git 目录？', { path: path || dir })}</p>}
         {error && <p className="danger">{error}</p>}
         <div className="actions">
           <button
@@ -458,14 +513,14 @@ function RepoPicker({ init = false }) {
               setError('')
             }}
           >
-            {initializing ? '打开已有仓库' : '初始化新仓库'}
+            {initializing ? t('打开已有仓库') : t('初始化新仓库')}
           </button>
           <span className="grow" />
           <button type="button" className="secondary" onClick={close}>
-            取消
+            {t('取消')}
           </button>
           <button className="primary" disabled={busy}>
-            {initializing ? (confirm ? '确认初始化' : '初始化') : '打开仓库'}
+            {initializing ? (confirm ? t('确认初始化') : t('初始化')) : t('打开仓库')}
           </button>
         </div>
       </form>
@@ -483,35 +538,36 @@ function Dialog({ d }) {
   if (d.type === 'open') return <RepoPicker init={d.init} />
   if (d.type === 'settings')
     return (
-      <Modal title="设置" close={close}>
+      <Modal title={t('设置')} close={close}>
+        <LanguagePicker configure={configure} />
         <div className="theme-row row">
-          <strong>界面主题</strong>
-          <div className="theme-options" role="group" aria-label="界面主题">
+          <strong>{t('界面主题')}</strong>
+          <div className="theme-options" role="group" aria-label={t('界面主题')}>
             <button aria-pressed={settings.theme === 'dark'} onClick={() => configure('theme', 'dark')}>
               <Moon size={15} />
-              暗色
+              {t('暗色')}
             </button>
             <button
               aria-pressed={settings.theme === 'light'}
               onClick={() => configure('theme', 'light')}
             >
               <Sun size={15} />
-              明亮
+              {t('明亮')}
             </button>
           </div>
         </div>
         <hr />
-        <p className="muted">当前仓库</p>
+        <p className="muted">{t('当前仓库')}</p>
         <div className="row">
           <code className="break">{r.dir}</code>
-          <CopyButton label="复制路径" value={r.dir} />
+          <CopyButton label={t('复制路径')} value={r.dir} />
         </div>
         <hr />
         {Object.entries({
-          compact: '紧凑显示提交历史',
-          auto: '返回窗口时自动刷新',
-          flat: '以列表显示变更文件',
-          unified: '使用统一差异视图',
+          compact: t('紧凑显示提交历史'),
+          auto: t('返回窗口时自动刷新'),
+          flat: t('以列表显示变更文件'),
+          unified: t('使用统一差异视图'),
         }).map(([key, label]) => (
           <label key={key} className="option">
             {label}
@@ -527,24 +583,24 @@ function Dialog({ d }) {
           GitDeck 1.0.0 · {r.version}
           <br />
           {isExtension
-            ? 'Chrome 扩展 · 通过本地助手调用系统 Git'
-            : '仅在本机运行，使用系统 Git 身份和凭据。'}
+            ? t('Chrome 扩展 · 通过本地助手调用系统 Git')
+            : t('仅在本机运行，使用系统 Git 身份和凭据。')}
         </p>
         <p className="muted">
-          ⌘ O 打开仓库　 ⌘ F 搜索提交　 ⌘ ↵ 提交
+          {t('⌘ O 打开仓库　 ⌘ F 搜索提交　 ⌘ ↵ 提交')}
           <br />
-          按住 Shift 点击另一条提交，比较两次提交之间的变化。
+          {t('按住 Shift 点击另一条提交，比较两次提交之间的变化。')}
         </p>
         {!isExtension && (
           <div className="actions">
             <button
               className="secondary"
               onClick={() => {
-                if (window.confirm('停止本机 GitDeck 服务？所有已打开的 GitDeck 窗口都将断开连接。'))
+                if (window.confirm(t('停止本机 GitDeck 服务？所有已打开的 GitDeck 窗口都将断开连接。')))
                   quit()
               }}
             >
-              停止本地服务
+              {t('停止本地服务')}
             </button>
           </div>
         )}
@@ -562,7 +618,7 @@ function Dialog({ d }) {
       message: input,
     }
     if (d.op === 'push') Object.assign(params, { remote, name: r.current, destination: target })
-    await act(params, d.title + '成功', setError)
+    await act(params, t('{action}成功', { action: d.title }), setError)
   }
   return (
     <Modal title={d.title} close={() => !busy && close()}>
@@ -570,14 +626,16 @@ function Dialog({ d }) {
         {d.text && <p className="break">{d.text}</p>}
         {named && (
           <>
-            <p>
-              基于 <strong>{d.from || d.id?.slice(0, 8) || r.current || r.head.slice(0, 8)}</strong>{' '}
-              {d.op === 'branch' ? '创建并切换到新分支' : '创建标签'}
-            </p>
+            <RefMessage
+              message={d.op === 'branch' ? t('基于 {ref} 创建并切换到新分支') : t('基于 {ref} 创建标签')}
+              name={d.from || d.id?.slice(0, 8) || r.current || r.head.slice(0, 8)}
+            />
             <input
               autoFocus
               required
-              placeholder={d.op === 'branch' ? '分支名称，例如 feature/login' : '标签名称，例如 v1.0.0'}
+              placeholder={
+                d.op === 'branch' ? t('分支名称，例如 feature/login') : t('标签名称，例如 v1.0.0')
+              }
               value={input}
               onChange={(e) => setInput(e.target.value)}
             />
@@ -585,10 +643,10 @@ function Dialog({ d }) {
         )}
         {d.op === 'stash' && (
           <>
-            <p>贮藏已暂存、未暂存及未跟踪的文件，并清理工作区。</p>
+            <p>{t('贮藏已暂存、未暂存及未跟踪的文件，并清理工作区。')}</p>
             <input
               autoFocus
-              placeholder="贮藏说明（可选）"
+              placeholder={t('贮藏说明（可选）')}
               value={input}
               onChange={(e) => setInput(e.target.value)}
             />
@@ -596,12 +654,13 @@ function Dialog({ d }) {
         )}
         {d.op === 'push' && (
           <>
-            <p>
-              将本地分支 <strong>{r.current}</strong> 推送到以下远程分支并建立跟踪关系。
-            </p>
+            <RefMessage
+              message={t('将本地分支 {ref} 推送到以下远程分支并建立跟踪关系。')}
+              name={r.current}
+            />
             <div className="push-fields">
               <label>
-                远程仓库
+                {t('远程仓库')}
                 <select title={remote} value={remote} onChange={(e) => setRemote(e.target.value)}>
                   {r.remotes.map((x) => (
                     <option key={x}>{x}</option>
@@ -609,7 +668,7 @@ function Dialog({ d }) {
                 </select>
               </label>
               <label>
-                目标分支
+                {t('目标分支')}
                 <input required value={target} onChange={(e) => setTarget(e.target.value)} />
               </label>
             </div>
@@ -618,42 +677,43 @@ function Dialog({ d }) {
         {error && <pre className="danger">{error}</pre>}
         <div className="actions">
           <button type="button" className="secondary" disabled={busy} onClick={close}>
-            取消
+            {t('取消')}
           </button>
           <button
             className={d.danger ? 'destructive' : 'primary'}
             disabled={busy || (named && !input.trim())}
           >
-            {busy ? '正在执行…' : d.ok || (d.op === 'branch' ? '创建并切换' : '创建')}
+            {busy ? t('正在执行…') : d.ok || (d.op === 'branch' ? t('创建并切换') : t('创建'))}
           </button>
         </div>
       </form>
     </Modal>
   )
 }
-function HelperError({ reason, uncertain }) {
+function HelperError({ reason, uncertain, configure }) {
   return (
     <div className="loading">
       <section className="helper-error">
         <div className="row">
           <img src="/logo.svg" width="30" />
-          <h2>GitDeck 本地助手未连接</h2>
+          <h2>{t('GitDeck 本地助手未连接')}</h2>
         </div>
+        <LanguagePicker configure={configure} />
         {uncertain && (
           <p className="danger">
-            连接中断时有写入操作正在执行。请重新连接并检查仓库状态，GitDeck 不会自动重试。
+            {t('连接中断时有写入操作正在执行。请重新连接并检查仓库状态，GitDeck 不会自动重试。')}
           </p>
         )}
-        <p>请在项目目录双击「安装 GitDeck 扩展.command」，或在终端执行以下命令注册本地助手。</p>
+        <p>{t('请在项目目录双击「安装 GitDeck 扩展.command」，或在终端执行以下命令注册本地助手。')}</p>
         <pre>npm run helper:install</pre>
-        <p>如果刚更新过扩展，请在 chrome://extensions 重新加载 GitDeck，再打开此页面。</p>
+        <p>{t('如果刚更新过扩展，请在 chrome://extensions 重新加载 GitDeck，再打开此页面。')}</p>
         <details>
-          <summary>连接详情</summary>
-          <pre>{reason}</pre>
+          <summary>{t('连接详情')}</summary>
+          <pre>{t(reason)}</pre>
         </details>
         <button className="primary" onClick={() => location.reload()}>
           <RefreshCw size={15} />
-          重新连接
+          {t('重新连接')}
         </button>
       </section>
     </div>
@@ -682,16 +742,21 @@ function App() {
   const [settings, setSettings] = useState(() => ({
     auto: true,
     theme: 'dark',
-    ...JSON.parse(localStorage.getItem('settings') || '{}'),
+    ...savedSettings,
   }))
   React.useLayoutEffect(() => {
     document.documentElement.dataset.theme = settings.theme
-  }, [settings.theme])
+    document.documentElement.lang = language
+  }, [settings.theme, settings.language])
   const [updated, setUpdated] = useState(null)
   const ticket = useRef(0),
     timer = useRef()
   const active = repo?.refs.find((x) => x.kind === 'heads' && x.name === repo.current)
   function configure(k, v) {
+    if (k === 'language') {
+      setLanguage(v)
+      setToast(null)
+    }
     const next = { ...settings, [k]: v }
     setSettings(next)
     localStorage.setItem('settings', JSON.stringify(next))
@@ -779,7 +844,7 @@ function App() {
       setDiff(null)
       if (['branch', 'switch', 'track', 'merge', 'pick', 'revert', 'delete'].includes(params.op))
         filter('')
-      notify(success || '操作成功')
+      notify(success || t('操作成功'))
       return true
     } catch (e) {
       if (onError) onError(e.message)
@@ -825,12 +890,13 @@ function App() {
     }
   })
   const toggleSidebar = () => setHide(!hideSide)
-  if (failure) return <HelperError {...failure} />
+  if (failure) return <HelperError {...failure} configure={configure} />
   if (stopped)
     return (
       <div className="loading">
         <img src="/logo.svg" width="44" />
-        <h2>GitDeck 已停止</h2>可以关闭此窗口。
+        <h2>{t('GitDeck 已停止')}</h2>
+        {t('可以关闭此窗口。')}
       </div>
     )
   return (
@@ -873,7 +939,7 @@ function App() {
             {view === 'history' ? <History key={branch} /> : <Changes />}
           </main>
           <footer>
-            <IconButton label="切换侧边栏" size={15} icon={PanelLeft} onClick={toggleSidebar} />
+            <IconButton label={t('切换侧边栏')} size={15} icon={PanelLeft} onClick={toggleSidebar} />
             <i className="divider" />
             <span className="row">
               <GitBranch size={14} />
@@ -890,19 +956,19 @@ function App() {
             <span className="row">
               <i className="dot" />
               {busy
-                ? '正在处理…'
+                ? t('正在处理…')
                 : repo.operation
-                  ? '存在未完成的 Git 操作'
+                  ? t('存在未完成的 Git 操作')
                   : repo.isDemo
-                    ? '示例仓库'
-                    : '本地仓库'}
+                    ? t('示例仓库')
+                    : t('本地仓库')}
             </span>
             <span className="grow" />
             {isExtension && (
               <>
-                <span className="row" title="通过 Chrome Native Messaging 连接，无需 HTTP 服务">
+                <span className="row" title={t('通过 Chrome Native Messaging 连接，无需 HTTP 服务')}>
                   <i className="dot" />
-                  本地助手
+                  {t('本地助手')}
                 </span>
                 <i className="divider" />
               </>
@@ -911,7 +977,7 @@ function App() {
             <i className="divider" />
             <span className="row">
               <Clock3 size={13} />
-              更新于 {updated?.toTimeString().slice(0, 8)}
+              {t('更新于 {time}', { time: updated?.toTimeString().slice(0, 8) || '' })}
             </span>
           </footer>
         </div>
@@ -921,13 +987,13 @@ function App() {
           <h2>GitDeck</h2>
           {!busy && (
             <button className="primary" onClick={() => dialog({ type: 'open' })}>
-              打开仓库
+              {t('打开仓库')}
             </button>
           )}
         </div>
       )}
       {stash && (
-        <Modal title={'贮藏 stash@{' + stash.index + '}'} close={() => setStash(null)}>
+        <Modal title={t('贮藏') + ' stash@{' + stash.index + '}'} close={() => setStash(null)}>
           <p>{stash.name}</p>
           <div className="actions">
             <button
@@ -938,26 +1004,26 @@ function App() {
                   op: 'drop',
                   id: stash.id,
                   index: stash.index,
-                  title: '删除贮藏',
-                  text: '永久删除 ' + stash.name + '？',
+                  title: t('删除贮藏'),
+                  text: t('永久删除 {name}？', { name: stash.name }),
                   danger: true,
-                  ok: '删除',
+                  ok: t('删除'),
                 })
               }}
             >
-              删除
+              {t('删除')}
             </button>
             <span className="grow" />
             <button className="secondary" onClick={() => setStash(null)}>
-              取消
+              {t('取消')}
             </button>
             <button
               className="primary"
               disabled={busy}
-              onClick={() => act({ op: 'apply', id: stash.id }, '已应用并保留贮藏')}
+              onClick={() => act({ op: 'apply', id: stash.id }, t('已应用并保留贮藏'))}
             >
               <ArchiveRestore size={15} />
-              应用并保留
+              {t('应用并保留')}
             </button>
           </div>
         </Modal>
@@ -968,7 +1034,7 @@ function App() {
         <div className={'toast ' + (toast.error ? 'error' : '')} role="status">
           {toast.error ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
           <pre>{toast.text}</pre>
-          <IconButton icon={X} label="关闭提示" onClick={() => setToast(null)} />
+          <IconButton icon={X} label={t('关闭提示')} onClick={() => setToast(null)} />
         </div>
       )}
     </Context.Provider>

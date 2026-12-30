@@ -43,6 +43,7 @@
   color-scheme: light;
 }
 body {
+  font-size: 13px;
   background: var(--main);
   overflow: hidden;
 }
@@ -942,7 +943,7 @@ dd .icon {
 }
 .menu.branch-menu {
   position: fixed;
-  width: 210px;
+  min-width: 210px;
 }
 .overlay {
   position: fixed;
@@ -1304,6 +1305,9 @@ dd .icon {
   padding: 16px;
   overflow: auto;
 }
+.conflict .row {
+  flex-wrap: wrap;
+}
 .conflict .row,
 .conflict pre {
   margin-top: 16px;
@@ -1341,7 +1345,7 @@ dd .icon {
     width: 164px;
   }
   .select {
-    max-width: 130px;
+    max-width: 148px;
   }
 }
 @container (max-width:550px) {
@@ -1468,6 +1472,21 @@ dd .icon {
   text-align: center;
   padding: 18px 6px;
 }
+.language-row {
+  margin-bottom: 14px;
+}
+.language-row svg {
+  color: var(--muted);
+}
+.language-row select {
+  margin-left: auto;
+  min-width: 160px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.helper-error .language-row {
+  margin-top: 18px;
+}
 .theme-row {
   justify-content: space-between;
 }
@@ -1581,4 +1600,45 @@ dd .icon {
 }
 .helper-error summary {
   cursor: pointer;
+}
+
+:root:lang(ja) {
+  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+}
+:root:lang(ja) dl {
+  grid-template-columns: 70px 1fr;
+}
+:root:lang(ko) {
+  font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  word-break: keep-all;
+}
+@media (max-width: 1160px) {
+  :root:not(:lang(zh)) aside {
+    min-width: 193px;
+  }
+  :root:not(:lang(zh)) .section-title {
+    gap: 2px;
+  }
+  :root:not(:lang(zh)) .open-repo {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  :root:not(:lang(zh)) .workspace button {
+    padding-inline: 7px;
+    gap: 7px;
+  }
+}
+
+@container (max-width: 660px) {
+  :root:not(:lang(zh)) .history-head h1 {
+    display: none;
+  }
+  :root:not(:lang(zh)) .history-head > .search {
+    width: 224px;
+  }
+}
+@container (min-width: 661px) and (max-width: 830px) {
+  :root:not(:lang(zh)) .history-head > .search {
+    width: 240px;
+  }
 }
