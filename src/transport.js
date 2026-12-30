@@ -18,6 +18,17 @@ function fail(reason) {
   window.dispatchEvent(new CustomEvent('gitdeck-disconnected', { detail: { reason, uncertain } }))
 }
 
+// Reopen only the transport. Never replay an interrupted operation.
+export async function reconnectHelper() {
+  if (disconnected) {
+    const previous = port
+    port = undefined
+    previous?.disconnect()
+    disconnected = undefined
+  }
+  return request('recent')
+}
+
 function receive(message) {
   if (message.disconnected) return fail(message.disconnected)
   const req = pending.get(message.id)
@@ -49,9 +60,15 @@ function receive(message) {
 async function nativeRequest(method, params) {
   if (disconnected) throw Error(disconnected)
   if (!port) {
-    port = chrome.runtime.connect({ name: CHANNEL })
-    port.onMessage.addListener(receive)
-    port.onDisconnect.addListener(() => fail(chrome.runtime.lastError?.message || '扩展已断开连接。'))
+    const connection = chrome.runtime.connect({ name: CHANNEL })
+    port = connection
+    connection.onMessage.addListener((msg) => {
+      if (port === connection) receive(msg)
+    })
+    connection.onDisconnect.addListener(() => {
+      const reason = chrome.runtime.lastError?.message
+      if (port === connection) fail(reason || '扩展已断开连接。')
+    })
   }
   if (REPOSITORY_METHODS.includes(method)) {
     const { dir, ...rest } = params

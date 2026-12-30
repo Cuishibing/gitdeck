@@ -182,6 +182,72 @@ export function WidgetCard({ widget }: { widget: Widget }) {
 }
 `,
 }
+export function demoRecipe(now) {
+  let input = ''
+  const data = (str) => 'data ' + Buffer.byteLength(str) + '\n' + str + '\n'
+  for (let i = commits.length - 1; i >= 0; i--) {
+    const [title, who, minutes, parents] = commits[i]
+    const name = authors[who]
+    input +=
+      'commit refs/heads/main\nmark :' +
+      (i + 1) +
+      '\ncommitter ' +
+      name +
+      ' <' +
+      name.split(' ')[0].toLowerCase() +
+      '@orbit.dev> ' +
+      (now - minutes * 60) +
+      ' +0800\n' +
+      data(title + '\n')
+    parents.forEach((p, n) => {
+      input += (n ? 'merge' : 'from') + ' :' + (p + 1) + '\n'
+    })
+    const edits = !i
+      ? latest
+      : !parents.length
+        ? base
+        : { ['docs/changes/' + (28 - i) + '.md']: '# ' + title + '\n\n' + name + '\n' }
+    for (const [path, value] of Object.entries(edits))
+      input += 'M 100644 inline ' + path + '\n' + data(value)
+    input += '\n'
+  }
+  for (const [branch, i] of Object.entries({
+    develop: 8,
+    'feature/analytics': 3,
+    'feature/settings': 18,
+    'feature/auth': 14,
+  }))
+    input += 'reset refs/heads/' + branch + '\nfrom :' + (i + 1) + '\n\n'
+  for (const [tag, i] of Object.entries({ 'v1.3.0': 11, 'v1.2.0': 21, 'v1.1.0': 25 }))
+    input += 'reset refs/tags/' + tag + '\nfrom :' + (i + 1) + '\n\n'
+  const changes = {}
+  const edit = (p, v) => {
+    changes[p] = v
+  }
+
+  edit(
+    'src/pages/Dashboard.tsx',
+    dashboard
+      .replace('数据概览', '工作台概览')
+      .replace('重置布局', '恢复默认布局')
+      .replace('      </header>', '        <span>{items.length} 个组件</span>\n      </header>')
+  )
+  edit(
+    'src/styles/dashboard.css',
+    latest['src/styles/dashboard.css'].replace('24px', '32px').replace('16px', '20px')
+  )
+  edit('src/hooks/useLayout.ts', layout.replace('dashboard.layout', 'orbit.dashboard.layout'))
+  edit('README.md', readme + '\n## 仪表盘\n\n拖动卡片可以调整布局。\n')
+  edit('src/components/EmptyState.tsx', 'export function EmptyState() {\n  return <p>暂无数据</p>\n}\n')
+
+  return {
+    input,
+    changes,
+    stashed: readme + '\n## 主题设置\n',
+    message: '主题设置草稿',
+    author: authors[0],
+  }
+}
 export async function ensureDemo() {
   await mkdir(home, { recursive: true })
   if (
@@ -199,44 +265,7 @@ export async function ensureDemo() {
     await git('config', 'user.email', 'alex@orbit.dev')
     await git('config', 'commit.gpgsign', 'false')
     await git('config', 'core.hooksPath', '/dev/null')
-    let input = ''
-    const data = (str) => 'data ' + Buffer.byteLength(str) + '\n' + str + '\n'
-    const now = Math.floor(Date.now() / 1000)
-    for (let i = commits.length - 1; i >= 0; i--) {
-      const [title, who, minutes, parents] = commits[i]
-      const name = authors[who]
-      input +=
-        'commit refs/heads/main\nmark :' +
-        (i + 1) +
-        '\ncommitter ' +
-        name +
-        ' <' +
-        name.split(' ')[0].toLowerCase() +
-        '@orbit.dev> ' +
-        (now - minutes * 60) +
-        ' +0800\n' +
-        data(title + '\n')
-      parents.forEach((p, n) => {
-        input += (n ? 'merge' : 'from') + ' :' + (p + 1) + '\n'
-      })
-      const edits = !i
-        ? latest
-        : !parents.length
-          ? base
-          : { ['docs/changes/' + (28 - i) + '.md']: '# ' + title + '\n\n' + name + '\n' }
-      for (const [path, value] of Object.entries(edits))
-        input += 'M 100644 inline ' + path + '\n' + data(value)
-      input += '\n'
-    }
-    for (const [branch, i] of Object.entries({
-      develop: 8,
-      'feature/analytics': 3,
-      'feature/settings': 18,
-      'feature/auth': 14,
-    }))
-      input += 'reset refs/heads/' + branch + '\nfrom :' + (i + 1) + '\n\n'
-    for (const [tag, i] of Object.entries({ 'v1.3.0': 11, 'v1.2.0': 21, 'v1.1.0': 25 }))
-      input += 'reset refs/tags/' + tag + '\nfrom :' + (i + 1) + '\n\n'
+    const { input, changes, stashed, message } = demoRecipe(Math.floor(Date.now() / 1000))
     await run(temp, ['fast-import', '--quiet'], { input })
     await git('reset', '--hard', 'HEAD')
     const origin = join(temp, '.git', 'sample-origin.git')
@@ -248,26 +277,9 @@ export async function ensureDemo() {
     await git('branch', '--set-upstream-to=origin/main', 'main')
     await git('branch', '--set-upstream-to=origin/develop', 'develop')
     await git('remote', 'set-url', 'origin', join(demo, '.git', 'sample-origin.git'))
-    const edit = (p, v) => writeFile(join(temp, p), v)
-    await edit('README.md', readme + '\n## 主题设置\n')
-    await git('stash', 'push', '-m', '主题设置草稿')
-    await edit(
-      'src/pages/Dashboard.tsx',
-      dashboard
-        .replace('数据概览', '工作台概览')
-        .replace('重置布局', '恢复默认布局')
-        .replace('      </header>', '        <span>{items.length} 个组件</span>\n      </header>')
-    )
-    await edit(
-      'src/styles/dashboard.css',
-      latest['src/styles/dashboard.css'].replace('24px', '32px').replace('16px', '20px')
-    )
-    await edit('src/hooks/useLayout.ts', layout.replace('dashboard.layout', 'orbit.dashboard.layout'))
-    await edit('README.md', readme + '\n## 仪表盘\n\n拖动卡片可以调整布局。\n')
-    await edit(
-      'src/components/EmptyState.tsx',
-      'export function EmptyState() {\n  return <p>暂无数据</p>\n}\n'
-    )
+    await writeFile(join(temp, 'README.md'), stashed)
+    await git('stash', 'push', '-m', message)
+    for (const [path, content] of Object.entries(changes)) await writeFile(join(temp, path), content)
     await rename(temp, demo)
   } finally {
     await rm(temp, { recursive: true, force: true })

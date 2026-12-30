@@ -11,4 +11,5 @@ npm run setup:extension
 echo '打开 Chrome 的 chrome://extensions 页面，开启「开发者模式」。'
 echo '点击「加载已解压的扩展程序」，选择 Finder 中选中的 dist-extension 文件夹。'
 echo '如果已加载过 GitDeck，请点击该扩展的「重新加载」按钮。'
+echo '首次打开 GitDeck 时，点击「初始化助手」，按提示安装本机助手。'
 open -R "$PWD/dist-extension"

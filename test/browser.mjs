@@ -1,8 +1,8 @@
 import { chromium } from 'playwright-core'
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile, mkdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { strict as assert } from 'node:assert'
 import { run, info } from '../git.mjs'
@@ -11,7 +11,16 @@ import { origin } from '../helper/identity.mjs'
 
 const home = await mkdtemp(join(tmpdir(), 'gitdeck-browser-'))
 const extension = process.argv.includes('--extension')
+const go = process.argv.includes('--go')
+const sandbox = { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, '.config') }
 const installation = { profile: join(home, 'profile'), dir: join(home, "GitDeck 助手's files") }
+if (go) {
+  assert.ok(['darwin', 'linux'].includes(process.platform))
+  installation.profile =
+    process.platform === 'darwin'
+      ? join(home, 'Library/Application Support/Google/Chrome')
+      : join(home, '.config/google-chrome')
+}
 let browser, proc
 try {
   let url, page
@@ -66,14 +75,46 @@ try {
   await page.goto(url)
   if (extension) {
     await get('.helper-error').waitFor()
-    await get('.language-row select').selectOption('en')
+    await get('.language-button').click()
+    await btn('English').click()
     await btn('Reconnect').waitFor()
-    await get('.language-row select').selectOption('zh-CN')
-    await install(installation)
-    await Promise.all([page.waitForEvent('load'), btn('重新连接').click()])
-    await get('.helper-error, .repo-pick').first().waitFor({ timeout: 20000 })
-    if (await get('.helper-error').count()) throw Error(await get('.helper-error').textContent())
-    await page.getByText('本地助手', { exact: true }).waitFor()
+    await get('.language-button').click()
+    await btn('简体中文').click()
+    await get('footer .helper-status.offline').waitFor()
+    await btn('重新连接').click()
+    await get('.setup-page [role=alert]').waitFor()
+    if (go) {
+      await btn('初始化助手').click()
+      const link = get('.setup-download a')
+      await link.waitFor()
+      if (process.env.GITDECK_SCREENSHOTS)
+        await page.screenshot({ path: join(process.env.GITDECK_SCREENSHOTS, 'setup.png') })
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 7000 }),
+        link.click(),
+      ])
+      const filename = download.suggestedFilename()
+      assert.equal(
+        filename,
+        'GitDeck-Setup-' + process.platform + '-' + (process.arch === 'x64' ? 'amd64' : 'arm64') + '.zip'
+      )
+      await download.saveAs(join(home, filename))
+      execFileSync('unzip', ['-q', filename], { cwd: home })
+      execFileSync(join(home, 'GitDeck-Setup'), [], { env: sandbox, input: '\n' })
+    } else {
+      await get('footer .helper-status').click()
+      await get('.setup-steps').waitFor()
+      await install(installation)
+      await btn('重新连接').click()
+    }
+    await get('footer .helper-status.online').waitFor({ timeout: 25000 })
+    await get('footer .helper-status').click()
+    await get('.modal .helper-ok')
+      .filter({ hasText: go ? 'Go' : 'Node.js' })
+      .waitFor()
+    await btn('检测连接').click()
+    await page.getByText('连接正常').waitFor()
+    await btn('关闭').click()
   }
   await page.setViewportSize({ width: 934, height: 928 })
   await get('.details .file').first().waitFor()
@@ -337,7 +378,10 @@ try {
   await btn('切换').click()
   await page.locator('.branch.current').filter({ hasText: 'main' }).waitFor()
   const bare = join(demoDir, '.git', 'sample-origin.git')
-  assert.equal((await run(demoDir, ['remote', 'get-url', '--push', 'origin'])).trim(), bare)
+  assert.equal(
+    await realpath((await run(demoDir, ['remote', 'get-url', '--push', 'origin'])).trim()),
+    await realpath(bare)
+  )
   await page.getByTitle('推送 (Push)').click()
   assert.equal(await pushRemote.inputValue(), 'origin')
   await pushDialog.getByRole('button', { name: '推送', exact: true }).click()
@@ -365,7 +409,8 @@ try {
     const table = get('.code-table').filter({ hasText: 'GitDeck-chunk-end' })
     await table.waitFor()
     assert.equal((await table.textContent()).split('中').length - 1, 420000)
-    await install({ ...installation, uninstall: true })
+    if (go) execFileSync(join(home, 'GitDeck-Setup'), ['--uninstall'], { env: sandbox })
+    else await install({ ...installation, uninstall: true })
   }
   assert.deepEqual(errors, [])
   assert.deepEqual(external, [])

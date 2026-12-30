@@ -10,11 +10,14 @@
     "test": "node --test test/*.test.mjs",
     "test:browser": "npm run build && node test/browser.mjs",
     "pack:mac": "npm run build && node pack-mac.mjs",
+    "build:helpers": "node scripts/build-helpers.mjs",
     "build:extension": "node scripts/build-extension.mjs",
     "helper:install": "node helper/install.mjs",
     "helper:uninstall": "node helper/install.mjs --uninstall",
-    "setup:extension": "npm run build:extension && npm run helper:install",
-    "test:extension": "npm run build:extension && node test/browser.mjs --extension"
+    "setup:extension": "npm run build:extension",
+    "pack:extension": "node scripts/build-extension.mjs --zip",
+    "test:extension": "npm run build:extension && node test/browser.mjs --extension",
+    "test:helper": "npm run build:extension && node test/browser.mjs --extension --go"
   },
   "engines": {
     "node": ">=20.19"

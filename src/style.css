@@ -1497,21 +1497,6 @@ dd .icon {
   text-align: center;
   padding: 18px 6px;
 }
-.language-row {
-  margin-bottom: 14px;
-}
-.language-row svg {
-  color: var(--muted);
-}
-.language-row select {
-  margin-left: auto;
-  min-width: 160px;
-  padding: 6px 10px;
-  cursor: pointer;
-}
-.helper-error .language-row {
-  margin-top: 18px;
-}
 .theme-row {
   justify-content: space-between;
 }
@@ -1601,7 +1586,7 @@ dd .icon {
 }
 .helper-error {
   text-align: left;
-  max-width: 460px;
+  width: min(100%, 500px);
   border-radius: 14px;
   padding: 26px;
   background: var(--side);
@@ -1620,7 +1605,7 @@ dd .icon {
   background: var(--input);
 }
 .helper-error details {
-  margin-bottom: 20px;
+  margin-top: 20px;
   color: var(--muted);
 }
 .helper-error summary {
@@ -1666,4 +1651,98 @@ dd .icon {
   :root:not(:lang(zh)) .history-head > .search {
     width: 240px;
   }
+}
+.helper-status {
+  color: var(--muted);
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.helper-status.online span:last-child,
+.helper-ok {
+  color: var(--accent);
+}
+.helper-status.offline span:last-child {
+  color: var(--orange);
+}
+.helper-status.offline .dot {
+  background: var(--orange);
+}
+.setup-page {
+  min-width: 0;
+}
+.setup-page main {
+  overflow: auto;
+  padding: 28px 16px;
+  align-items: flex-start;
+}
+.setup-page header,
+.setup-page footer {
+  flex: none;
+}
+.helper-error {
+  margin: auto;
+  box-shadow: 0 14px 42px #0001;
+}
+.setup-title {
+  gap: 12px;
+}
+.setup-title h2 {
+  font-size: 18px;
+}
+.setup-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--tinted);
+  color: var(--accent);
+  border-radius: 10px;
+}
+.setup-steps {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin: 22px 0;
+}
+.setup-steps li {
+  counter-increment: step;
+  padding-left: 36px;
+  position: relative;
+  margin: 20px 0;
+}
+.setup-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  border: 1px solid var(--border);
+  color: var(--accent);
+  background: var(--tinted);
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  text-align: center;
+  font: 600 12px/23px var(--mono);
+}
+.setup-steps p {
+  margin: 6px 0 10px;
+  color: var(--muted);
+}
+.setup-download {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.setup-download select {
+  flex: 1;
+  min-width: 160px;
+}
+.setup-download a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+}
+.helper-error details pre {
+  font-size: 11px;
+  margin-top: 10px;
 }

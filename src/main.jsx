@@ -42,27 +42,12 @@ import History from './History'
 import { RefSearch, matchingRefs } from './RefSearch'
 import { Changes, DiffModal, WORKTREE } from './Changes'
 import { isExtension } from './transport'
+import { HelperSetup, ConnectedHelper, HelperDetails } from './Helper'
 import { t, languages, language, setLanguage } from './i18n'
 import './style.css'
 
 const savedSettings = JSON.parse(localStorage.getItem('settings') || '{}')
 setLanguage(savedSettings.language)
-
-function LanguagePicker({ configure }) {
-  return (
-    <label className="language-row row">
-      <Languages size={16} />
-      <strong>{t('语言')}</strong>
-      <select value={language} onChange={(e) => configure('language', e.target.value)}>
-        {Object.entries(languages).map(([id, name]) => (
-          <option lang={id} key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
 
 function LanguageMenu() {
   const { configure } = useApp()
@@ -140,7 +125,7 @@ function Toolbar() {
         {recent.recent.map((dir) => (
           <Item
             key={dir}
-            label={dir.split('/').pop()}
+            label={dir.split(/[\\/]/).pop()}
             icon={FolderGit2}
             title={dir}
             onClick={() => openRepo(dir)}
@@ -568,6 +553,7 @@ function Dialog({ d }) {
   const [target, setTarget] = useState(active?.upstream?.slice(remote?.length + 1) || r?.current)
   const [error, setError] = useState('')
   if (d.type === 'open') return <RepoPicker init={d.init} />
+  if (isExtension && d.type === 'helper') return <HelperDetails />
   if (d.type === 'settings')
     return (
       <Modal title={t('设置')} close={close}>
@@ -721,40 +707,12 @@ function Dialog({ d }) {
     </Modal>
   )
 }
-function HelperError({ reason, uncertain, configure }) {
-  return (
-    <div className="loading">
-      <section className="helper-error">
-        <div className="row">
-          <img src="/logo.svg" width="30" />
-          <h2>{t('GitDeck 本地助手未连接')}</h2>
-        </div>
-        <LanguagePicker configure={configure} />
-        {uncertain && (
-          <p className="danger">
-            {t('连接中断时有写入操作正在执行。请重新连接并检查仓库状态，GitDeck 不会自动重试。')}
-          </p>
-        )}
-        <p>{t('请在项目目录双击「安装 GitDeck 扩展.command」，或在终端执行以下命令注册本地助手。')}</p>
-        <pre>npm run helper:install</pre>
-        <p>{t('如果刚更新过扩展，请在 chrome://extensions 重新加载 GitDeck，再打开此页面。')}</p>
-        <details>
-          <summary>{t('连接详情')}</summary>
-          <pre>{t(reason)}</pre>
-        </details>
-        <button className="primary" onClick={() => location.reload()}>
-          <RefreshCw size={15} />
-          {t('重新连接')}
-        </button>
-      </section>
-    </div>
-  )
-}
 function App() {
   const [failure, setFailure] = useState(null)
   useEffect(() => {
     if (!isExtension) return
-    const disconnected = (e) => setFailure(e.detail)
+    const disconnected = (e) =>
+      setFailure((old) => ({ ...e.detail, uncertain: old?.uncertain || e.detail.uncertain }))
     window.addEventListener('gitdeck-disconnected', disconnected)
     return () => window.removeEventListener('gitdeck-disconnected', disconnected)
   }, [])
@@ -885,18 +843,26 @@ function App() {
       await refresh()
     }
   }
+  function loadRecent(data) {
+    setRecent(data)
+    return openRepo(data.recent[0] || data.demo, true)
+  }
+  function openFailed(e) {
+    notify(e.message, true)
+    dialog({ type: 'open' })
+  }
+  function resume(data) {
+    setFailure(null)
+    close()
+    setRepo(null)
+    switchView('history')
+    loadRecent(data).catch(openFailed)
+  }
   useEffect(() => {
-    request('recent')
-      .then(async (data) => {
-        setRecent(data)
-        await openRepo(data.recent[0] || data.demo, true)
-      })
-      .catch((e) => {
-        notify(e.message, true)
-        dialog({ type: 'open' })
-      })
+    request('recent').then(loadRecent).catch(openFailed)
   }, [])
   useEffect(() => {
+    if (failure) return
     const focus = () => {
       if (repo && settings.auto && !d && !busy && !diff && !document.querySelector('.menu'))
         refresh(true)
@@ -921,7 +887,12 @@ function App() {
     }
   })
   const toggleSidebar = () => setHide(!hideSide)
-  if (failure) return <HelperError {...failure} configure={configure} />
+  if (failure)
+    return (
+      <Context.Provider value={{ configure }}>
+        <HelperSetup {...failure} languageMenu={<LanguageMenu />} onConnected={resume} />
+      </Context.Provider>
+    )
   if (stopped)
     return (
       <div className="loading">
@@ -997,10 +968,7 @@ function App() {
             <span className="grow" />
             {isExtension && (
               <>
-                <span className="row" title={t('通过 Chrome Native Messaging 连接，无需 HTTP 服务')}>
-                  <i className="dot" />
-                  {t('本地助手')}
-                </span>
+                <ConnectedHelper />
                 <i className="divider" />
               </>
             )}
@@ -1016,6 +984,12 @@ function App() {
         <div className="loading">
           <img src="/logo.svg" width="44" />
           <h2>GitDeck</h2>
+          {isExtension &&
+            (recent.home ? (
+              <ConnectedHelper />
+            ) : (
+              <span className="muted">{t('正在连接本地助手…')}</span>
+            ))}
           {!busy && (
             <button className="primary" onClick={() => dialog({ type: 'open' })}>
               {t('打开仓库')}
