@@ -64,6 +64,37 @@ function LanguagePicker({ configure }) {
   )
 }
 
+function LanguageMenu() {
+  const { configure } = useApp()
+  return (
+    <Pop
+      className="language-button"
+      align="right"
+      label={t('语言')}
+      title={t('语言') + ' · ' + languages[language]}
+      trigger={
+        <>
+          <Languages size={18} />
+          <span lang={language}>{languages[language]}</span>
+          <ChevronDown size={13} />
+        </>
+      }
+    >
+      {Object.entries(languages).map(([id, name]) => (
+        <Item
+          key={id}
+          lang={id}
+          label={name}
+          aria-pressed={id === language}
+          onClick={() => configure('language', id)}
+        >
+          {id === language && <Check size={15} />}
+        </Item>
+      ))}
+    </Pop>
+  )
+}
+
 // Allow each language to place the emphasized Git ref anywhere in the sentence.
 function RefMessage({ message, name }) {
   const [before, after] = message.split('{ref}')
@@ -182,6 +213,7 @@ function Toolbar() {
         onClick={refresh}
         disabled={busy}
       />
+      <LanguageMenu />
       <IconButton
         icon={Settings}
         size={18}
@@ -539,7 +571,6 @@ function Dialog({ d }) {
   if (d.type === 'settings')
     return (
       <Modal title={t('设置')} close={close}>
-        <LanguagePicker configure={configure} />
         <div className="theme-row row">
           <strong>{t('界面主题')}</strong>
           <div className="theme-options" role="group" aria-label={t('界面主题')}>

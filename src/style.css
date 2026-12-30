@@ -290,10 +290,27 @@ header {
 header .divider {
   height: 22px;
 }
-header > .icon {
+header > .icon,
+.language-button {
   width: 32px;
   height: 32px;
   color: light-dark(#58687c, #acb5c3);
+}
+.language-button {
+  width: auto;
+  gap: 6px;
+  padding: 0 8px;
+}
+.language-button + .menu {
+  width: 154px;
+  min-width: 0;
+}
+.language-button + .menu .item[aria-pressed='true'],
+.language-button + .menu .item svg {
+  color: var(--accent);
+}
+header > .pop:has(.language-button) {
+  flex: none;
 }
 .repo-pick {
   height: 34px;
@@ -1368,6 +1385,14 @@ dd .icon {
   }
 }
 @media (max-width: 1160px) {
+  .language-button {
+    width: 32px;
+    padding: 0;
+  }
+  .language-button span,
+  .language-button svg:last-child {
+    display: none;
+  }
   aside {
     width: 193px;
   }

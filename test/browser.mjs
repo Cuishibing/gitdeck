@@ -84,16 +84,33 @@ try {
   const sidebar = get('.sidebar-search input')
   await capture('dark')
   const subject = await get('.details h3').innerText()
-  await btn('设置').click()
+  const languageButton = get('header .language-button')
+  const chooseLanguage = async (lang) => {
+    await languageButton.click()
+    const options = get('.language-button + .menu .item')
+    assert.deepEqual(await options.allTextContents(), ['简体中文', 'English', '日本語', '한국어'])
+    assert.equal(
+      await get('header .menu [aria-pressed=true]').getAttribute('lang'),
+      await get('html').getAttribute('lang')
+    )
+    if (lang === 'en') await capture('language-menu')
+    await get(`header .menu .item[lang="${lang}"]`).click()
+    await get('header .menu').waitFor({ state: 'hidden' })
+    assert.equal(await get('html').getAttribute('lang'), lang)
+  }
+  await btn('语言').click()
+  await page.keyboard.press('Escape')
+  await get('header .menu').waitFor({ state: 'hidden' })
   const languages = [
     ['en', 'Settings', 'Close', 'Commit history', 'Compare with working tree', 'Current working tree'],
     ['ja', '設定', '閉じる', 'コミット履歴', '作業ツリーと比較', '現在の作業ツリー'],
     ['ko', '설정', '닫기', '커밋 기록', '작업 트리와 비교', '현재 작업 트리'],
   ]
   for (const [lang, settings, close, history, compare, worktree] of languages) {
-    await get('.language-row select').selectOption(lang)
+    await chooseLanguage(lang)
+    await btn(settings).click()
     await page.getByRole('dialog', { name: settings }).waitFor()
-    assert.equal(await get('html').getAttribute('lang'), lang)
+    assert.equal(await get('.modal select').count(), 0)
     await capture(lang + '-settings')
     await btn(close).click()
     await btn(history).waitFor()
@@ -121,11 +138,13 @@ try {
       await btn('Cancel').click()
     }
     await page.reload()
-    await btn(settings).click()
-    assert.equal(await get('.language-row select').inputValue(), lang)
+    await btn(settings).waitFor()
+    assert.equal(await languageButton.locator('span').getAttribute('lang'), lang)
   }
-  await get('.language-row select').selectOption('zh-CN')
-  await btn('关闭').click()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await languageButton.locator('span').waitFor()
+  await chooseLanguage('zh-CN')
+  await page.setViewportSize({ width: 934, height: 928 })
   await get('.remote > button').click()
   await sidebar.fill(' MAIN ')
   assert.equal(await get('.branch').count(), 2)

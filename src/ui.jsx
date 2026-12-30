@@ -115,6 +115,7 @@ export function Pop({
       <button
         title={title || label}
         aria-label={label}
+        aria-expanded={open}
         className={className + (open ? ' opened' : '')}
         disabled={disabled}
         onClick={() => set(!open)}
