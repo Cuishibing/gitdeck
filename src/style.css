@@ -1555,3 +1555,30 @@ dd .icon {
   flex-shrink: 0;
   max-width: calc(100% - 52px);
 }
+.helper-error {
+  text-align: left;
+  max-width: 460px;
+  border-radius: 14px;
+  padding: 26px;
+  background: var(--side);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.helper-error p {
+  margin: 16px 0;
+  line-height: 1.8;
+}
+.helper-error pre {
+  padding: 12px;
+  border: 1px solid var(--border);
+  color: var(--accent);
+  border-radius: 6px;
+  background: var(--input);
+}
+.helper-error details {
+  margin-bottom: 20px;
+  color: var(--muted);
+}
+.helper-error summary {
+  cursor: pointer;
+}

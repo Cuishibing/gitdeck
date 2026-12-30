@@ -14,7 +14,7 @@ set serverFile to appPath & "Contents/Resources/server.mjs"
 set runner to "export PATH=/usr/local/bin:/opt/homebrew/bin:$PATH; mkdir -p ~/.gitdeck; cd ~; nohup node " & quoted form of serverFile & " --app >> ~/.gitdeck/launcher.log 2>&1 </dev/null &"
 do shell script runner`
   execute('osacompile', '-o', app, '-e', source)
-  for (const file of ['dist', 'git.mjs', 'server.mjs', 'sample.mjs'])
+  for (const file of ['dist', 'git.mjs', 'api.mjs', 'server.mjs', 'sample.mjs'])
     await cp(file, join(resources, file), { recursive: true })
   const iconset = join(temp, 'GitDeck.iconset')
   await mkdir(iconset)

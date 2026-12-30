@@ -1,8 +1,26 @@
 # GitDeck
 
-一个中文桌面 Git 客户端。React 界面在 Chrome 运行，Node.js 服务只监听本机回环地址，直接调用系统 Git。应用无需连接云端账号。
+一个在 Chrome 中运行的中文 Git 客户端。扩展版内置完整的 React 界面和静态资源，通过 Chrome Native Messaging 调用本机 Git。无需启动 HTTP 服务，也无需注册 GitDeck 账号。原有的本地 HTTP 版仍可单独启动。
 
-## 启动
+## 安装 Chrome 扩展版
+
+需要 Google Chrome、Node.js 20.19+ 或 22.12+（推荐 22.14）及 Git。当前提供 macOS 和 Linux 的用户级助手安装脚本。
+
+1. macOS 双击 `安装 GitDeck 扩展.command`。也可以在项目根目录依次执行 `npm ci` 和 `npm run setup:extension`，生成扩展并注册助手。
+2. 在 Chrome 地址栏打开 `chrome://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」，选择项目里的 `dist-extension` 文件夹。加载后请保留该目录。
+3. 从 Chrome 扩展菜单点击 GitDeck，在新标签页打开。底栏显示「本地助手」即连接成功。
+
+更新时重新运行安装脚本，关闭旧的 GitDeck 标签页，在扩展管理页重新加载 GitDeck。若更换了 Node.js 路径，请重新执行 `npm run helper:install`。要卸载，先移除 Chrome 中的扩展，再执行 `npm run helper:uninstall`。仓库和最近记录会保留。
+
+### 数据如何传输
+
+- 扩展页面 → 扩展后台 Service Worker → 本地 Node.js 助手 → 系统 Git。页面仅加载扩展包内的资源，禁止直接发起网络连接。拉取、推送等远程操作仍由 Git 访问配置的远程仓库。
+- 扩展只申请 `nativeMessaging` 权限。后台只接收本扩展页面的请求，助手清单仅允许本项目固定的扩展 ID。助手仅接收预定义操作。打开仓库后，后续 Git 请求使用助手分配的临时仓库 ID。
+- 同一浏览器配置下的多个标签页共用助手。同一仓库有写操作时会拒绝新的写操作。最后一个标签页关闭并处理完待办请求后，后台断开助手连接。连接异常时不会自动重放写操作，请重新连接后先检查仓库状态。
+- 请求最多 1 MiB。超过 384 KiB 的结果按字节分块传输，组装后总大小上限为 32 MiB。
+- 助手部署在 `~/.gitdeck/native-host`。注册文件名为 `com.gitdeck.helper.json`，macOS 位于 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`，Linux 默认位于 `~/.config/google-chrome/NativeMessagingHosts`。
+
+## 启动本地 HTTP 版
 
 在这台 Mac 上双击 `GitDeck.app`，会打开独立的 Chrome 窗口。可以把应用复制到「应用程序」文件夹。启动器内置了构建好的页面和后端代码，使用本机安装的 Node.js、Git 和 Google Chrome。
 
@@ -17,7 +35,7 @@ npm start
 
 ## 使用
 
-- 首次启动会在 `~/.gitdeck/orbit-web` 创建真实示例仓库，包含示例提交、未提交修改和本地模拟远程。所有示例操作都会保留。
+- 首次启动会在数据目录的 `orbit-web` 文件夹创建真实示例仓库，包含示例提交、未提交修改和本地模拟远程。所有示例操作都会保留。
 - 点左下角「打开仓库」或按 ⌘ O。可以逐级浏览文件夹，也可以粘贴完整路径。选中子目录会打开所在仓库。左上角仓库菜单可以切换最近打开的项目，或在已有文件夹初始化新仓库。
 - 「本地更改」中的勾选框直接操作 Git 暂存区。点文件名查看并排或统一差异。填写提交信息后按 ⌘ Enter，仅提交已暂存内容。如果同一个文件有两部分更改，勾选未暂存的那一项会将剩余修改也加入暂存区。
 - 在「提交历史」按 ⌘ F 搜索标题、作者、邮箱或哈希，用上下方向键切换提交。点击右侧文件打开差异。按住 Shift 点击另一条提交，可以比较两次提交。右上角的省略号菜单支持创建标签、拣选和还原提交。
@@ -35,7 +53,7 @@ npm start
 
 请只打开可信仓库。应用沿用系统 Git 的身份、凭据助手、SSH 配置和 Git 钩子。远程操作需要本机已经配置好凭据，应用不会弹出终端密码输入框。打开真实项目后，暂存、提交、回滚、同步等操作会直接影响对应仓库。
 
-最近项目路径保存在 `~/.gitdeck/recent.json`，启动日志在 `~/.gitdeck/launcher.log`。界面偏好保存在浏览器本地，未提交的消息草稿保存在当前标签页会话中。可用 `GITDECK_HOME` 指定其他数据目录，或用 `PORT` 设置监听端口。
+扩展版的默认数据目录为 `~/.gitdeck/extension`，HTTP 版为 `~/.gitdeck`。两者分别保存示例仓库和 `recent.json`，打开同一真实项目时共享该项目的 Git 状态。界面偏好保存在浏览器本地，未提交的消息草稿保存在当前标签页会话中。可用 `GITDECK_HOME` 指定其他数据目录。`PORT` 仅用于 HTTP 版，Mac 应用启动日志在 `~/.gitdeck/launcher.log`。
 
 历史默认加载 250 条，最多展示 5000 条。搜索在最近 15000 条提交中匹配。合并提交按第一父提交展示差异，重命名按删除和新增显示。二进制文件和超过 2 MB 的补丁不提供逐行预览。
 
@@ -45,8 +63,11 @@ npm start
 
 ```sh
 npm test
+npm run build:extension
+./node_modules/.bin/playwright-core install chromium --no-shell
+npm run test:extension
 npm run test:browser
 npm run pack:mac
 ```
 
-测试使用临时 Git 仓库和本地裸仓库。打包命令仅适用于 macOS，生成本机签名的 GitDeck.app。要手动运行构建结果，可先执行 `npm run build`，再执行 `npm run serve`。
+测试使用临时 Git 仓库和本地裸仓库。`build:extension` 只构建扩展，不注册助手。`test:extension` 使用独立的 Chromium 临时配置和临时助手，覆盖缺少助手、重新连接、多标签页、大文件分块及 Git 操作。`test:browser` 使用 Chrome 验证 HTTP 版。打包命令仅适用于 macOS，生成本机签名的 HTTP 版 GitDeck.app。要手动运行 HTTP 构建结果，可先执行 `npm run build`，再执行 `npm run serve`。

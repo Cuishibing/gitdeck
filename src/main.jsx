@@ -40,6 +40,7 @@ import { Context, useApp, request, useData, Item, Pop, Modal, IconButton, CopyBu
 import History from './History'
 import { RefSearch, matchingRefs } from './RefSearch'
 import { Changes, DiffModal, WORKTREE } from './Changes'
+import { isExtension } from './transport'
 import './style.css'
 
 function Toolbar() {
@@ -525,24 +526,28 @@ function Dialog({ d }) {
         <p className="muted">
           GitDeck 1.0.0 · {r.version}
           <br />
-          仅在本机运行，使用系统 Git 身份和凭据。
+          {isExtension
+            ? 'Chrome 扩展 · 通过本地助手调用系统 Git'
+            : '仅在本机运行，使用系统 Git 身份和凭据。'}
         </p>
         <p className="muted">
           ⌘ O 打开仓库　 ⌘ F 搜索提交　 ⌘ ↵ 提交
           <br />
           按住 Shift 点击另一条提交，比较两次提交之间的变化。
         </p>
-        <div className="actions">
-          <button
-            className="secondary"
-            onClick={() => {
-              if (window.confirm('停止本机 GitDeck 服务？所有已打开的 GitDeck 窗口都将断开连接。'))
-                quit()
-            }}
-          >
-            停止本地服务
-          </button>
-        </div>
+        {!isExtension && (
+          <div className="actions">
+            <button
+              className="secondary"
+              onClick={() => {
+                if (window.confirm('停止本机 GitDeck 服务？所有已打开的 GitDeck 窗口都将断开连接。'))
+                  quit()
+              }}
+            >
+              停止本地服务
+            </button>
+          </div>
+        )}
       </Modal>
     )
   const named = ['branch', 'tag'].includes(d.op)
@@ -626,7 +631,42 @@ function Dialog({ d }) {
     </Modal>
   )
 }
+function HelperError({ reason, uncertain }) {
+  return (
+    <div className="loading">
+      <section className="helper-error">
+        <div className="row">
+          <img src="/logo.svg" width="30" />
+          <h2>GitDeck 本地助手未连接</h2>
+        </div>
+        {uncertain && (
+          <p className="danger">
+            连接中断时有写入操作正在执行。请重新连接并检查仓库状态，GitDeck 不会自动重试。
+          </p>
+        )}
+        <p>请在项目目录双击「安装 GitDeck 扩展.command」，或在终端执行以下命令注册本地助手。</p>
+        <pre>npm run helper:install</pre>
+        <p>如果刚更新过扩展，请在 chrome://extensions 重新加载 GitDeck，再打开此页面。</p>
+        <details>
+          <summary>连接详情</summary>
+          <pre>{reason}</pre>
+        </details>
+        <button className="primary" onClick={() => location.reload()}>
+          <RefreshCw size={15} />
+          重新连接
+        </button>
+      </section>
+    </div>
+  )
+}
 function App() {
+  const [failure, setFailure] = useState(null)
+  useEffect(() => {
+    if (!isExtension) return
+    const disconnected = (e) => setFailure(e.detail)
+    window.addEventListener('gitdeck-disconnected', disconnected)
+    return () => window.removeEventListener('gitdeck-disconnected', disconnected)
+  }, [])
   const [stopped, setStopped] = useState(false)
   const [repo, setRepo] = useState(null),
     [recent, setRecent] = useState({})
@@ -785,6 +825,7 @@ function App() {
     }
   })
   const toggleSidebar = () => setHide(!hideSide)
+  if (failure) return <HelperError {...failure} />
   if (stopped)
     return (
       <div className="loading">
@@ -857,6 +898,15 @@ function App() {
                     : '本地仓库'}
             </span>
             <span className="grow" />
+            {isExtension && (
+              <>
+                <span className="row" title="通过 Chrome Native Messaging 连接，无需 HTTP 服务">
+                  <i className="dot" />
+                  本地助手
+                </span>
+                <i className="divider" />
+              </>
+            )}
             <span>{repo.version.replace('git version', 'Git')}</span>
             <i className="divider" />
             <span className="row">

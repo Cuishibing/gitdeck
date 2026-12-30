@@ -1,33 +1,56 @@
 import { chromium } from 'playwright-core'
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { strict as assert } from 'node:assert'
 import { run, info } from '../git.mjs'
+import { install } from '../helper/install.mjs'
+import { origin } from '../helper/identity.mjs'
 
 const home = await mkdtemp(join(tmpdir(), 'gitdeck-browser-'))
-const proc = spawn(process.execPath, ['server.mjs'], {
-  env: { ...process.env, PORT: '0', GITDECK_HOME: home },
-})
-let browser
+const extension = process.argv.includes('--extension')
+const installation = { profile: join(home, 'profile'), dir: join(home, "GitDeck 助手's files") }
+let browser, proc
 try {
-  const [out] = await once(proc.stdout, 'data')
-  const url = out.toString().match(/http:\S+/)[0]
-  assert.equal((await fetch(url + '/api/recent', { method: 'POST' })).status, 403)
-  assert.equal(
-    (
-      await fetch(url + '/api/recent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-GitDeck': '1', Origin: 'https://example.org' },
-      })
-    ).status,
-    403
-  )
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-  page.setDefaultTimeout(8000)
+  let url, page
+  const viewport = { width: 1280, height: 800 }
+  if (extension) {
+    const bundle = resolve('dist-extension')
+    browser = await chromium.launchPersistentContext(installation.profile, {
+      channel: 'chromium',
+      headless: true,
+      viewport,
+      env: { ...process.env, GITDECK_HOME: home },
+      args: ['--disable-extensions-except=' + bundle, '--load-extension=' + bundle],
+    })
+    url = origin + 'index.html'
+    page = await browser.newPage()
+  } else {
+    proc = spawn(process.execPath, ['server.mjs'], {
+      env: { ...process.env, PORT: '0', GITDECK_HOME: home },
+    })
+    const [out] = await once(proc.stdout, 'data')
+    url = out.toString().match(/http:\/\/\S+/)[0]
+    assert.equal((await fetch(url + '/api/recent', { method: 'POST' })).status, 403)
+    assert.equal(
+      (
+        await fetch(url + '/api/recent', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-GitDeck': '1',
+            Origin: 'https://example.org',
+          },
+        })
+      ).status,
+      403
+    )
+    browser = await chromium.launch({ channel: 'chrome', headless: true })
+    page = await browser.newPage({ viewport })
+  }
+  page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('console', (msg) => {
@@ -35,7 +58,20 @@ try {
   })
   const btn = (name) => page.getByRole('button', { name, exact: true })
   const get = (s) => page.locator(s)
+  const external = []
+  if (extension)
+    page.on('request', (r) => {
+      if (!r.url().startsWith(origin)) external.push(r.url())
+    })
   await page.goto(url)
+  if (extension) {
+    await get('.helper-error').waitFor()
+    await install(installation)
+    await Promise.all([page.waitForEvent('load'), btn('重新连接').click()])
+    await get('.helper-error, .repo-pick').first().waitFor({ timeout: 20000 })
+    if (await get('.helper-error').count()) throw Error(await get('.helper-error').textContent())
+    await page.getByText('本地助手', { exact: true }).waitFor()
+  }
   await page.setViewportSize({ width: 934, height: 928 })
   await get('.details .file').first().waitFor()
   const capture = async (name) => {
@@ -235,6 +271,13 @@ try {
   await btn('切换到此分支').click()
   await btn('切换').click()
   await page.locator('.branch.current').filter({ hasText: 'main' }).waitFor()
+  const bare = join(demoDir, '.git', 'sample-origin.git')
+  assert.equal((await run(demoDir, ['remote', 'get-url', '--push', 'origin'])).trim(), bare)
+  await page.getByTitle('推送 (Push)').click()
+  assert.equal(await pushRemote.inputValue(), 'origin')
+  await pushDialog.getByRole('button', { name: '推送', exact: true }).click()
+  await page.getByText('推送分支成功').waitFor()
+  assert.equal(await run(bare, ['rev-parse', 'main']), await run(demoDir, ['rev-parse', 'HEAD']))
   const project = join(home, '本地项目')
   await mkdir(project)
   await run(project, ['init', '-b', 'main'])
@@ -245,10 +288,25 @@ try {
   await get('.repo-pick').filter({ hasText: '本地项目' }).waitFor()
   await get('.workspace button').first().click()
   await get('.code-table').getByText('Hello GitDeck', { exact: false }).first().waitFor()
+  if (extension) {
+    const second = await browser.newPage()
+    await second.goto(url)
+    await second.locator('.repo-pick').filter({ hasText: '本地项目' }).waitFor()
+    await second.close()
+    const large = ('中'.repeat(10000) + '\n').repeat(42) + 'GitDeck-chunk-end\n'
+    await writeFile(join(project, 'large.txt'), large)
+    await btn('刷新仓库 (⌘R)').click()
+    await get('.change .file[title="large.txt"]').click()
+    const table = get('.code-table').filter({ hasText: 'GitDeck-chunk-end' })
+    await table.waitFor()
+    assert.equal((await table.textContent()).split('中').length - 1, 420000)
+    await install({ ...installation, uninstall: true })
+  }
   assert.deepEqual(errors, [])
+  assert.deepEqual(external, [])
   console.log('Chrome workflow passed')
 } finally {
   await browser?.close()
-  proc.kill()
+  proc?.kill()
   await rm(home, { recursive: true, force: true })
 }

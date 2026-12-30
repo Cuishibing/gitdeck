@@ -27,16 +27,8 @@ import {
 export const Context = createContext()
 export const useApp = () => useContext(Context)
 
-export async function request(route, params = {}) {
-  const res = await fetch('/api/' + route, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-gitdeck': '1' },
-    body: JSON.stringify(params),
-  })
-  const data = await res.json()
-  if (!res.ok) throw Error(data.error || '请求失败')
-  return data
-}
+import { request } from './transport'
+export { request }
 export function useData(route, params, version = 0) {
   const [state, set] = useState({})
   const key = JSON.stringify([params, version])
