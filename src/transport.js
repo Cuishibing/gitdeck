@@ -77,7 +77,12 @@ async function nativeRequest(method, params) {
   }
   const id = ++sequence
   const result = await new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, offset: 0, write: method === 'action' || method === 'init' })
+    pending.set(id, {
+      resolve,
+      reject,
+      offset: 0,
+      write: method === 'saveFile' || method === 'action' || method === 'init',
+    })
     try {
       port.postMessage({ id, method, params })
     } catch {
@@ -92,6 +97,8 @@ export async function request(route, params = {}) {
   try {
     return await nativeRequest(route, params)
   } catch (error) {
+    if (error.message === '未知操作' && REPOSITORY_METHODS.includes(route))
+      throw Error(t('请更新本地助手以使用项目文件功能。'))
     // Unknown messages (e.g. Git stderr) pass through unchanged.
     throw new Error(t(error.message), { cause: error })
   }

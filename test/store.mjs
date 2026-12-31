@@ -24,7 +24,15 @@ test('Store ZIP and six installers refer to the same release and extension', asy
   assert.deepEqual(manifest.permissions, ['nativeMessaging'])
   assert.equal(manifest.host_permissions, undefined)
   assert.ok(files[manifest.background.service_worker])
-  assert.ok(Object.keys(files).every((name) => /\.(js|css|html|json|png|svg)$/.test(name)))
+  assert.ok(Object.keys(files).every((name) => /\.(js|css|html|json|png|svg|wasm)$/.test(name)))
+  const worker = Object.keys(files).find(
+    (name) => name.includes('parser.worker-') && name.endsWith('.js')
+  )
+  assert.ok(worker)
+  assert.doesNotMatch(strFromU8(files[worker]), /\beval\s*\(/)
+  assert.ok(
+    Object.keys(files).some((name) => name.includes('web-tree-sitter-') && name.endsWith('.wasm'))
+  )
   const hostScript = strFromU8(files['host.js'])
   assert.ok(hostScript.includes(JSON.stringify(distribution.extensionId)))
   assert.ok(hostScript.includes(JSON.stringify(storeHost)))

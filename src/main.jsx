@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Languages,
+  FolderTree,
+  Search,
   GitCompareArrows,
   GitBranch,
   GitMerge,
@@ -44,6 +46,8 @@ import { Changes, DiffModal, WORKTREE } from './Changes'
 import { HelperSetup, ConnectedHelper, HelperDetails } from './Helper'
 import { t, languages, language, setLanguage } from './i18n'
 import './style.css'
+import { useDocuments } from './documents'
+const Workbench = React.lazy(() => import('./Workbench'))
 
 const savedSettings = JSON.parse(localStorage.getItem('settings') || '{}')
 setLanguage(savedSettings.language)
@@ -229,6 +233,7 @@ function Section({ title, children, count, extra, search = '' }) {
   )
 }
 function Sidebar() {
+  const { docs } = useApp()
   const { repo: r, view, switchView, dialog, filter, branch, setStash, notify, compare, busy } = useApp()
   const [refQuery, setRefQuery] = useState('')
   const search = refQuery.trim()
@@ -377,63 +382,87 @@ function Sidebar() {
             <HistoryIcon size={17} />
             {t('提交历史')}
           </button>
+          <button className={view === 'files' ? 'selected' : ''} onClick={() => switchView('files')}>
+            <FolderTree size={17} />
+            {t('项目文件')}
+            {docs.dirty && (
+              <span className="count" aria-hidden="true">
+                ●
+              </span>
+            )}
+          </button>
+          <button onClick={() => docs.show('search')}>
+            <Search size={17} />
+            {t('全局搜索')}
+          </button>
         </div>
-        <div className="sidebar-search">
-          <RefSearch
-            value={refQuery}
-            onChange={(value) => {
-              setRefQuery(value)
-              setSearchClosed({})
-            }}
-          />
-        </div>
-        {search && !matched.length && <div className="ref-empty">{t('没有匹配的分支或标签')}</div>}
-        <Section
-          search={search}
-          title={t('本地分支')}
-          count={local.length}
-          extra={
-            <IconButton
-              label={t('创建本地分支')}
-              icon={Plus}
-              onClick={() => dialog({ op: 'branch', title: t('新建分支') })}
-              disabled={!r.head}
-            />
-          }
-        >
-          {local.map(branchRow)}
-        </Section>
-        <Section search={search} title={t('远程分支')} count={remote.length}>
-          {r.remotes.map((name) => {
-            const children = remote.filter((b) => b.name.startsWith(name + '/'))
-            if (search && !children.length) return null
-            return (
-              <div className="remote" key={name}>
+        {view === 'files' ? (
+          <div id="project-tree" />
+        ) : (
+          <>
+            <div className="sidebar-search">
+              <RefSearch
+                value={refQuery}
+                onChange={(value) => {
+                  setRefQuery(value)
+                  setSearchClosed({})
+                }}
+              />
+            </div>
+            {search && !matched.length && <div className="ref-empty">{t('没有匹配的分支或标签')}</div>}
+            <Section
+              search={search}
+              title={t('本地分支')}
+              count={local.length}
+              extra={
+                <IconButton
+                  label={t('创建本地分支')}
+                  icon={Plus}
+                  onClick={() => dialog({ op: 'branch', title: t('新建分支') })}
+                  disabled={!r.head}
+                />
+              }
+            >
+              {local.map(branchRow)}
+            </Section>
+            <Section search={search} title={t('远程分支')} count={remote.length}>
+              {r.remotes.map((name) => {
+                const children = remote.filter((b) => b.name.startsWith(name + '/'))
+                if (search && !children.length) return null
+                return (
+                  <div className="remote" key={name}>
+                    <button
+                      onClick={() =>
+                        (search ? setSearchClosed : setClosed)({ ...folded, [name]: !folded[name] })
+                      }
+                    >
+                      {folded[name] ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                      <Cloud size={16} />
+                      {name}
+                    </button>
+                    {!folded[name] && children.map(branchRow)}
+                  </div>
+                )
+              })}
+            </Section>
+            <Section search={search} title={t('标签')} count={tags.length}>
+              {tags.map(branchRow)}
+            </Section>
+            <Section title={t('贮藏')} count={r.stashes.length}>
+              {r.stashes.map((s) => (
                 <button
-                  onClick={() =>
-                    (search ? setSearchClosed : setClosed)({ ...folded, [name]: !folded[name] })
-                  }
+                  key={s.id + s.index}
+                  className="stash"
+                  title={s.name}
+                  onClick={() => setStash(s)}
                 >
-                  {folded[name] ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                  <Cloud size={16} />
-                  {name}
+                  <Archive size={15} />
+                  <span className="ellipsis">{s.name.replace(/^On [^:]+: /, '')}</span>
                 </button>
-                {!folded[name] && children.map(branchRow)}
-              </div>
-            )
-          })}
-        </Section>
-        <Section search={search} title={t('标签')} count={tags.length}>
-          {tags.map(branchRow)}
-        </Section>
-        <Section title={t('贮藏')} count={r.stashes.length}>
-          {r.stashes.map((s) => (
-            <button key={s.id + s.index} className="stash" title={s.name} onClick={() => setStash(s)}>
-              <Archive size={15} />
-              <span className="ellipsis">{s.name.replace(/^On [^:]+: /, '')}</span>
-            </button>
-          ))}
-        </Section>
+              ))}
+            </Section>
+          </>
+        )}
       </div>
       <button className="open-repo" disabled={busy} onClick={() => dialog({ type: 'open' })}>
         <FolderOpen size={16} />
@@ -719,6 +748,12 @@ function App() {
     document.documentElement.dataset.theme = settings.theme
     document.documentElement.lang = language
   }, [settings.theme, settings.language])
+  const docs = useDocuments(repo, revision, notify, refresh, switchView)
+  const [commitQuery, setCommitQuery] = useState('')
+  function jumpCommit(id) {
+    filter('')
+    setCommitQuery(id)
+  }
   const [updated, setUpdated] = useState(null)
   const ticket = useRef(0),
     timer = useRef()
@@ -747,6 +782,8 @@ function App() {
   }
   function switchView(next) {
     setView(next)
+    setCommitQuery('')
+    docs.setPalette(null)
     setStash(null)
     setDiff(null)
   }
@@ -762,11 +799,16 @@ function App() {
   }
   async function openRepo(dir, throwError = false) {
     if (busy) return
+    if (docs.dirty && dir !== docs.owner.current) {
+      notify(t('请先保存或关闭已修改的文件。'), true)
+      return
+    }
     const id = ++ticket.current
     setBusy(true)
     try {
       const data = await request('open', { dir })
       if (ticket.current !== id) return
+      docs.reset(data.dir)
       accept(data)
       filter('')
       close()
@@ -841,6 +883,15 @@ function App() {
     }
     function key(e) {
       if ((e.ctrlKey || e.metaKey) && !d && !diff && !busy) {
+        if (
+          repo &&
+          !e.target.closest('.modal') &&
+          (e.key.toLowerCase() === 'p' || (e.shiftKey && e.key.toLowerCase() === 'f'))
+        ) {
+          e.preventDefault()
+          docs.show(e.key.toLowerCase() === 'p' ? 'files' : 'search')
+          return
+        }
         if (e.key === 'o') {
           e.preventDefault()
           dialog({ type: 'open' })
@@ -869,6 +920,9 @@ function App() {
     <Context.Provider
       value={{
         compare,
+        docs,
+        jumpCommit,
+        commitQuery,
         repo,
         active,
         view,
@@ -901,7 +955,15 @@ function App() {
           <Toolbar />
           <main>
             {!hideSide && <Sidebar />}
-            {view === 'history' ? <History key={branch} /> : <Changes />}
+            {view === 'history' ? (
+              <History key={branch + commitQuery} />
+            ) : view === 'files' ? (
+              <React.Suspense fallback={<div className="empty">…</div>}>
+                <Workbench />
+              </React.Suspense>
+            ) : (
+              <Changes />
+            )}
           </main>
           <footer>
             <IconButton label={t('切换侧边栏')} size={15} icon={PanelLeft} onClick={toggleSidebar} />

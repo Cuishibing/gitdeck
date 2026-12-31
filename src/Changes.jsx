@@ -2,6 +2,9 @@ import { t } from './i18n'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import {
   ArrowLeftRight,
+  Pencil,
+  Save,
+  FolderOpen,
   ArrowRight,
   Files,
   RefreshCw,
@@ -36,6 +39,8 @@ import {
   useData,
 } from './ui'
 
+import { docKey, normalize } from './documents'
+const CodeEditor = React.lazy(() => import('./CodeEditor'))
 import { RefMenu } from './RefSearch'
 
 export const WORKTREE = {
@@ -114,12 +119,30 @@ function useDiffOptions() {
 }
 function Diff({ file, id, base, staged = false, comparison, options, refreshKey }) {
   const { repo: r, revision, settings, configure, dialog, act, busy } = useApp()
+  const { docs, diff } = useApp()
+  const workLeft = base === WORKTREE.id
+  const workRight = id === WORKTREE.id || (!id && !staged)
+  const canEdit =
+    (workLeft || workRight) && !file.binary && !file.conflict && file.type !== (workLeft ? 'A' : 'D')
+  function openAt(side, number) {
+    const rev = side === 'left' ? base || diff?.parent || (staged ? r.head : '') : id
+    docs.open(file.path, rev === WORKTREE.id ? '' : rev || '', number)
+  }
+  const [editPath, setEditPath] = useState(null)
+  const editing = canEdit && editPath === file.path
+  const doc = docs.tabs.find((d) => d.key === docKey(file.path))
+  const other = workLeft ? id : base || 'index'
+  const snapshot = useData(
+    'readFile',
+    editing ? { dir: r.dir, id: other, path: file.path, optional: true } : null,
+    revision
+  )
   const { full, setFull, ignoreSpace, setIgnore } = options
   const unified = settings.unified
   const { data, error } = useData(
     'patch',
     { dir: r.dir, path: file.path, id, base, staged, full, ignoreSpace },
-    id ? refreshKey || 0 : revision
+    [refreshKey, revision]
   )
   const ref = useRef()
   useEffect(() => {
@@ -151,32 +174,87 @@ function Diff({ file, id, base, staged = false, comparison, options, refreshKey 
         <span className="del">−{deleted}</span>
         <span className="grow" />
         <IconButton
-          icon={RemoveFormatting}
-          label={t('忽略空白变更')}
-          className={ignoreSpace ? 'active' : ''}
-          onClick={() => setIgnore(!ignoreSpace)}
+          label={t('在项目文件中打开')}
+          icon={FolderOpen}
+          onClick={() => openAt(file.type === 'D' || (workLeft && file.type !== 'A') ? 'left' : 'right')}
         />
-        <IconButton
-          icon={full ? FoldVertical : UnfoldVertical}
-          label={full ? t('仅显示差异附近') : t('展开全部上下文')}
-          className={full ? 'active' : ''}
-          onClick={() => setFull(!full)}
-        />
-        <i className="divider" />
-        <IconButton
-          icon={Columns2}
-          label={t('并排视图')}
-          className={!unified ? 'active' : ''}
-          onClick={() => configure('unified', false)}
-        />
-        <IconButton
-          icon={Rows2}
-          label={t('统一视图')}
-          className={unified ? 'active' : ''}
-          onClick={() => configure('unified', true)}
-        />
+        {canEdit && (
+          <IconButton
+            label={editing ? t('返回差异视图') : t('编辑工作区文件')}
+            className={editing ? 'active' : ''}
+            icon={Pencil}
+            onClick={() => {
+              if (!editing) docs.ensure(file.path)
+              setEditPath(editing ? null : file.path)
+            }}
+          />
+        )}
+        {editing ? (
+          <IconButton
+            icon={Save}
+            label={t('保存') + ' (⌘ S)'}
+            disabled={!doc?.dirty || doc.saving}
+            className={doc?.dirty ? 'active' : ''}
+            onClick={() => docs.save(doc)}
+          />
+        ) : (
+          <>
+            <IconButton
+              icon={RemoveFormatting}
+              label={t('忽略空白变更')}
+              className={ignoreSpace ? 'active' : ''}
+              onClick={() => setIgnore(!ignoreSpace)}
+            />
+            <IconButton
+              icon={full ? FoldVertical : UnfoldVertical}
+              label={full ? t('仅显示差异附近') : t('展开全部上下文')}
+              className={full ? 'active' : ''}
+              onClick={() => setFull(!full)}
+            />
+            <i className="divider" />
+            <IconButton
+              icon={Columns2}
+              label={t('并排视图')}
+              className={!unified ? 'active' : ''}
+              onClick={() => configure('unified', false)}
+            />
+            <IconButton
+              icon={Rows2}
+              label={t('统一视图')}
+              className={unified ? 'active' : ''}
+              onClick={() => configure('unified', true)}
+            />
+          </>
+        )}
       </div>
-      {data?.conflict ? (
+      {editing ? (
+        <>
+          <div className="diff-labels row">
+            <span>
+              {left}
+              {workLeft ? ' ✎' : ''}
+            </span>
+            <span>
+              {right}
+              {workRight ? ' ✎' : ''}
+            </span>
+          </div>
+          {doc?.error || snapshot.error ? (
+            <div className="empty">{doc?.error || snapshot.error}</div>
+          ) : doc?.original !== undefined && snapshot.data ? (
+            <React.Suspense fallback={<div className="empty">…</div>}>
+              <CodeEditor
+                key={file.path}
+                doc={doc}
+                reverse={workLeft}
+                other={normalize(snapshot.data.text)}
+              />
+            </React.Suspense>
+          ) : (
+            <div className="empty">…</div>
+          )}
+        </>
+      ) : data?.conflict ? (
         <div className="conflict">
           <p>{t('请在本地编辑器处理冲突后暂存文件，或选用一侧的完整文件再暂存。')}</p>
           <div className="row">
@@ -259,7 +337,11 @@ function Diff({ file, id, base, staged = false, comparison, options, refreshKey 
                         </td>
                       </tr>
                     ) : unified ? (
-                      <tr className={changeClass(row)} key={i}>
+                      <tr
+                        className={changeClass(row)}
+                        key={i}
+                        onDoubleClick={() => openAt(row.b ? 'right' : 'left', row.b || row.a)}
+                      >
                         <td className="ln">{row.a}</td>
                         <td className="ln">{row.b}</td>
                         <td>
@@ -272,7 +354,12 @@ function Diff({ file, id, base, staged = false, comparison, options, refreshKey 
                         {[row.left, row.right].map((line, j) => (
                           <React.Fragment key={j}>
                             <td className={'ln ' + changeClass(line)}>{j ? line?.b : line?.a}</td>
-                            <td className={changeClass(line)}>
+                            <td
+                              className={changeClass(line)}
+                              onDoubleClick={() =>
+                                line && openAt(j ? 'right' : 'left', j ? line.b : line.a)
+                              }
+                            >
                               <b>{line?.op}</b>
                               <Code line={line} lang={lang} />
                             </td>
@@ -347,18 +434,17 @@ function CompareHeader({ diff, setDiff, refresh }) {
 }
 
 export function DiffModal() {
-  const { diff, setDiff, repo } = useApp()
+  const { diff, setDiff, repo, revision } = useApp()
   const [refreshKey, refresh] = useState(0)
   const options = useDiffOptions()
   const tree = useFileTree()
   const comparing = !!diff.left
   const base = diff.left?.id
   const id = diff.right?.id || diff.id
-  const { data, error, loading } = useData(
-    'details',
-    comparing ? { dir: repo.dir, id, base } : null,
-    refreshKey
-  )
+  const { data, error, loading } = useData('details', comparing ? { dir: repo.dir, id, base } : null, [
+    refreshKey,
+    revision,
+  ])
   const files = diff.files || data?.files || []
   const file = files.find((f) => f.path === diff.path) || files[0]
   const selectedRow = useRef(null)

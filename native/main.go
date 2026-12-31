@@ -24,6 +24,10 @@ const chunk = 384 << 10
 
 type object = map[string]any
 type params struct {
+	Text                                                     *string
+	Token                                                    string
+	Line                                                     int
+	NamesOnly, Optional                                      bool
 	Dir, RepositoryId, Branch, Query, Author, Id, Base, Path string
 	Op, Name, Message, Remote, Destination                   string
 	Head                                                     *string

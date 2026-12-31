@@ -66,7 +66,7 @@ func (g *git) command(input string, allowOne bool, args ...string) string {
 	if len(g.env) > 0 {
 		opts = append(opts, "-c", "core.hooksPath=/dev/null", "-c", "core.splitIndex=false")
 	}
-	if slices.Contains([]string{"add", "restore", "checkout", "reset", "diff", "diff-tree", "ls-files"}, args[0]) {
+	if slices.Contains([]string{"add", "restore", "checkout", "reset", "diff", "diff-tree", "ls-files", "ls-tree", "log", "blame"}, args[0]) {
 		opts = append(opts, "--literal-pathspecs")
 	}
 	cmd := exec.CommandContext(ctx, "git", append(opts, args...)...)
@@ -168,7 +168,10 @@ func (g *git) log(p *params) (object, error) {
 	if p.Merges {
 		args = append(args, "--no-merges")
 	}
-	if p.Branch != "" {
+	if hash.MatchString(q) && p.Branch == "" {
+		// Blame can point farther back than the bounded log search.
+		args = append(args, "--no-walk", q)
+	} else if p.Branch != "" {
 		if !validRef(p.Branch) || !(strings.HasPrefix(p.Branch, "refs/heads/") || strings.HasPrefix(p.Branch, "refs/tags/") || strings.HasPrefix(p.Branch, "refs/remotes/")) {
 			return nil, invalid
 		}

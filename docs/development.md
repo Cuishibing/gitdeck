@@ -43,6 +43,14 @@ npm run dev
 
 macOS 注册文件在 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`，Linux 默认在 `~/.config/google-chrome/NativeMessagingHosts`。Windows 使用 `HKCU\Software\Google\Chrome\NativeMessagingHosts` 下的对应注册名。
 
+## 编辑与代码导航
+
+项目文件和差异编辑共用 `src/documents.jsx` 管理的草稿。CodeMirror 6 在进入项目文件或编辑差异时加载。助手在 `native/files.go` 中读取文件和 Git 快照，保存时核对原始内容摘要，并在仓库根目录约束下替换普通文件。
+
+符号导航先用 Git 查找候选路径，再在扩展的 Web Worker 中用 Tree-sitter 解析候选文本和已打开的草稿。运行时和语法 Wasm 均随扩展打包，无需下载语言服务。新增语法时同步修改 `src/symbols.js` 的扩展名映射、`src/parser.worker.js` 的打包列表和 `test/symbols.test.mjs` 的样例。
+
+升级 `web-tree-sitter` 后应复查 `vite.config.js` 的浏览器构建处理。扩展仅允许本地 Wasm，构建时禁用上游运行时加载 Node 模块及执行内嵌 JavaScript 的分支。商店包测试会检查解析器和 Wasm 资源，浏览器测试会实际执行跨文件导航。
+
 ## 测试
 
 如果使用项目内的 Go，在以下命令之前先执行 `export PATH="$PWD/.tools/go/bin:$PATH"`，让终端也能找到 `go`。

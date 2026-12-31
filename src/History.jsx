@@ -310,7 +310,9 @@ function Detail({ c, select, hide }) {
                     <button
                       className="file row"
                       style={{ paddingLeft: flat ? 18 : 34 + depth * 16 }}
-                      onClick={() => setDiff({ files, id: c.id, path: f.path, title: c.title })}
+                      onClick={() =>
+                        setDiff({ files, id: c.id, parent: c.parents[0], path: f.path, title: c.title })
+                      }
                       title={f.path + '  +' + f.add + ' −' + f.del}
                     >
                       <FileName file={f} flat={flat} />
@@ -328,8 +330,9 @@ function Detail({ c, select, hide }) {
 }
 export default function History() {
   const { repo: r, branch, filter, revision, settings, d, diff, notify, compare } = useApp()
-  const [query, setQuery] = useState(''),
-    [q, setQ] = useState(''),
+  const { commitQuery } = useApp()
+  const [query, setQuery] = useState(commitQuery),
+    [q, setQ] = useState(commitQuery),
     [noMerge, setNoMerge] = useState(false),
     [mine, setMine] = useState(false)
   const [limit, setLimit] = useState(250),
@@ -407,7 +410,7 @@ export default function History() {
   useEffect(() => {
     function key(e) {
       if (d || diff) return
-      if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
         e.preventDefault()
         search.current.focus()
         search.current.select()

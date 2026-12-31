@@ -8,6 +8,7 @@ GitDeck 帮助你在本机管理 Git 仓库。它无需 GitDeck 账号，不接�
 
 - 浏览和打开仓库时，助手读取本机目录名、仓库路径及 Git 状态。启动时可重新打开上次访问的仓库。首次使用会创建一个保存在本机的示例仓库。
 - 查看历史、比较与操作仓库时，GitDeck 处理所需的文件内容、差异、提交消息、作者姓名与邮箱、分支、标签和远程信息。暂存、提交、合并等操作会按你的指令修改仓库。
+- 项目文件、搜索、代码导航和逐行追溯在本机处理文件内容。编辑草稿保留在当前页面内存中。点击保存会写入本地工作区。选择在外部编辑器中打开时，助手将文件路径和行号交给所选应用。
 - 初始化助手时，扩展使用 Chrome 提供的操作系统与处理器类型推荐安装包。扩展使用 nativeMessaging 权限与本机助手通信，助手使用系统 Git。GitDeck 不读取网页内容或浏览历史。
 
 ## 网络和第三方
@@ -38,6 +39,8 @@ This policy covers the GitDeck Chrome extension and its companion native helper.
 GitDeck manages local Git repositories. No GitDeck account is required. GitDeck uses no advertising, analytics or telemetry services. It does not sell user data or send your source code, commit history or local paths to the developer.
 
 The local helper reads directory names and repository paths to let you browse and open projects. GitDeck may reopen your most recent project and creates a sample repository on first use. To display history, compare files and carry out Git operations, it processes file contents, diffs, commit messages, author names and email addresses, branches, tags and remote configuration. Operations such as staging, committing and merging modify the selected repository at your direction.
+
+File browsing, search, code navigation and line history process file contents locally. Unsaved edits stay in page memory. Saving writes to your working tree. If you choose to open a file in an external editor, the helper passes the path and line number to that application.
 
 Chrome reports the operating system and processor architecture so the setup screen can suggest an installer. The extension uses nativeMessaging to communicate with the helper, which invokes system Git. GitDeck does not read your browsing history or the content of web pages.
 

@@ -16,7 +16,7 @@ test('All UI strings and application errors have translations with matching fiel
     const code = await readFile(file, 'utf8')
     for (const [, source] of code.matchAll(/'([^'\n]*\p{Script=Han}[^'\n]*)'/gu)) sources.add(source)
   }
-  for (const file of ['api', 'git', 'diff', 'main']) {
+  for (const file of ['api', 'git', 'diff', 'main', 'files']) {
     const code = await readFile('native/' + file + '.go', 'utf8')
     for (const [, source] of code.matchAll(
       /(?:errors\.New\(|"error": |msg = )"([^"\n]*\p{Script=Han}[^"\n]*)"/gu

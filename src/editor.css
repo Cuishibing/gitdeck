@@ -1,0 +1,94 @@
+.code-editor {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--main);
+  font-size: 13px;
+}
+.code-editor > .cm-editor,
+.code-editor > .cm-mergeView {
+  height: 100%;
+}
+.code-editor .cm-editor {
+  color: var(--text);
+  outline: none;
+}
+.code-editor .cm-scroller {
+  font: 13px/1.68 var(--mono);
+  overflow: auto;
+}
+.code-editor .cm-mergeView {
+  overflow: auto;
+}
+.code-editor .cm-mergeViewEditor:first-child {
+  border-right: 1px solid var(--border);
+}
+.code-editor .cm-gutters,
+.code-editor .cm-panels,
+.code-editor .cm-tooltip {
+  background: var(--side);
+  color: var(--muted);
+  border-color: var(--border);
+}
+.code-editor .cm-gutterElement {
+  padding: 0 5px;
+}
+.code-editor .cm-line {
+  padding-left: 12px;
+}
+.code-editor .cm-content {
+  caret-color: var(--accent);
+  padding-block: 12px;
+}
+.code-editor .cm-cursor {
+  border-left-color: var(--accent);
+}
+.code-editor .cm-editor .cm-activeLine,
+.code-editor .cm-activeLineGutter {
+  background: var(--hover);
+}
+.code-editor .cm-editor.cm-focused .cm-selectionBackground,
+.code-editor .cm-editor .cm-selectionBackground {
+  background: light-dark(#c5e3fa, #29486a);
+}
+.code-editor .cm-blame {
+  background: var(--side);
+  color: var(--muted);
+  font:
+    11.5px/21.84px -apple-system,
+    sans-serif;
+  border-right: 1px solid var(--border);
+}
+.code-editor .cm-blame span {
+  display: block;
+  width: 154px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+}
+.code-editor .cm-blame [data-commit] {
+  cursor: pointer;
+}
+.code-editor .cm-blame [data-commit]:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.code-editor .cm-panel input,
+.code-editor .cm-panel button {
+  height: 26px;
+  font-size: 12px;
+  padding: 2px 7px;
+  background: var(--main);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.code-editor .cm-panel input[type='checkbox'] {
+  height: auto;
+}
+.code-editor .cm-merge-a .cm-changedLine {
+  background: light-dark(#ffe7e7, #45252c);
+}
+.code-editor .cm-merge-b .cm-changedLine {
+  background: light-dark(#e1f6eb, #173d32);
+}

@@ -136,7 +136,7 @@ func (a *api) handle(r request) (any, error) {
 		a.mu.Unlock()
 		return nil, errors.New("请重新打开仓库")
 	}
-	if r.Method == "action" {
+	if r.Method == "action" || r.Method == "saveFile" {
 		if a.busy[dir] {
 			a.mu.Unlock()
 			return nil, errors.New("当前仓库有操作正在执行")
@@ -147,6 +147,8 @@ func (a *api) handle(r request) (any, error) {
 	a.mu.Unlock()
 	g := git{dir: dir}
 	switch r.Method {
+	case "projectFiles", "searchFiles", "fileHistory", "blame", "readFile", "saveFile", "external":
+		return g.files(r.Method, p)
 	case "info":
 		data := g.info(a.demo)
 		return data, g.err

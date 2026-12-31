@@ -106,7 +106,7 @@ if (store || draft || args.includes('--zip')) {
     if (name.startsWith('.') || name.includes('/.')) continue
     const path = join(outDir, relative)
     if (!(await stat(path)).isFile()) continue
-    if ((store || draft) && !/\.(?:js|json|css|html|png|svg)$/.test(name))
+    if ((store || draft) && !/\.(?:js|json|css|html|png|svg|wasm)$/.test(name))
       throw Error('商店包包含不支持的文件 ' + name)
     files[name] = await readFile(path)
   }
