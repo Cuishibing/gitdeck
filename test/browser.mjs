@@ -228,6 +228,68 @@ try {
   await get('.details .file').first().waitFor()
   await page.setViewportSize({ width: 1280, height: 800 })
   await capture('wide')
+
+  // History and detail actions must agree on both availability and target.
+  await chooseLanguage('en')
+  const commits = get('.history-scroll .commit')
+  const contextMenu = get('.commit-menu')
+  const rightClick = async (i, position) => {
+    await commits.nth(i).locator('.subject').click({ button: 'right', position })
+    await contextMenu.waitFor()
+    assert.equal(await commits.nth(i).evaluate((el) => el.classList.contains('chosen')), true)
+  }
+  const actions = (menu) =>
+    menu.locator('.item').evaluateAll((items) => items.map((item) => [item.textContent, item.disabled]))
+  const headHash = await get('.summary .accent').innerText()
+  await rightClick(1)
+  const targetHash = await get('.summary .accent').innerText()
+  assert.notEqual(targetHash, headHash)
+  await get('.details .file').first().waitFor()
+  await capture('commit-actions')
+  const normalActions = await actions(contextMenu)
+  assert.equal(normalActions.length, 5)
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await get('.commit-menu :focus').innerText(), 'Compare with HEAD')
+  await page.keyboard.press('Escape')
+  await contextMenu.waitFor({ state: 'detached' })
+  await btn('More commit actions').click()
+  assert.deepEqual(await actions(get('.details .menu')), normalActions)
+  await rightClick(0)
+  assert.equal(await get('.menu').count(), 1)
+  assert.equal(await btn('Compare with HEAD').count(), 0)
+  assert.ok(await btn('Cherry-pick onto current branch').isDisabled())
+  // Click to the left of the open menu to switch directly to the merge commit.
+  await rightClick(2, { x: 24, y: 8 })
+  assert.equal(await btn('Cherry-pick onto current branch').count(), 0)
+  assert.equal(await btn('Revert this commit').count(), 0)
+  await rightClick(1)
+  await btn('Create tag').click()
+  await contextMenu.waitFor({ state: 'detached' })
+  assert.ok((await get('.modal').innerText()).includes(targetHash))
+  await btn('Cancel').click()
+  await btn('Hide commit details').click()
+  await rightClick(1)
+  await btn('Compare with HEAD').click()
+  await get('.diff-modal .code-table').waitFor()
+  assert.deepEqual(await get('.diff-labels span').allTextContents(), [headHash, targetHash])
+  await btn('Close').click()
+  await commits.nth(12).locator('.time').click({ button: 'right' })
+  const bounds = await contextMenu.boundingBox()
+  assert.ok(
+    bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 1280 && bounds.y + bounds.height <= 800
+  )
+  await get('.history-scroll').evaluate((el) => {
+    el.scrollTop = 80
+  })
+  await contextMenu.waitFor({ state: 'detached' })
+  await get('.history-scroll').evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await rightClick(0)
+  await get('.history-head h1').click()
+  await contextMenu.waitFor({ state: 'detached' })
+  await btn('Show commit details').click()
+  await chooseLanguage('zh-CN')
   await get('.workspace button').first().click()
   await get('.code-table').waitFor()
   await capture('diff')

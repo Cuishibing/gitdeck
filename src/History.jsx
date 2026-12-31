@@ -111,8 +111,121 @@ function Graph({ row, selected, height, width, merge, filtered, step }) {
     </svg>
   )
 }
+function CommitActions({ c }) {
+  const { repo: r, dialog, compare } = useApp()
+  return (
+    <>
+      <Item
+        icon={GitBranchPlus}
+        label={t('从此提交新建分支')}
+        onClick={() => dialog({ op: 'branch', id: c.id, title: t('新建分支') })}
+      />
+      {c.id !== r.head && (
+        <Item icon={GitCompareArrows} label={t('与 HEAD 比较')} onClick={() => compare(r.head, c.id)} />
+      )}
+      <Item
+        icon={Tag}
+        label={t('创建标签')}
+        onClick={() => dialog({ op: 'tag', id: c.id, title: t('创建标签') })}
+      />
+      {c.parents.length < 2 && (
+        <>
+          <hr />
+          <Item
+            icon={Cherry}
+            label={t('拣选到当前分支')}
+            disabled={c.id === r.head}
+            onClick={() =>
+              dialog({
+                op: 'pick',
+                title: t('拣选提交'),
+                id: c.id,
+                text: t('将 “{title}” 的更改应用到 {branch} 并创建提交。', {
+                  title: c.title,
+                  branch: r.current,
+                }),
+                ok: t('拣选'),
+              })
+            }
+          />
+          <Item
+            icon={Undo2}
+            label={t('还原此提交')}
+            onClick={() =>
+              dialog({
+                op: 'revert',
+                title: t('还原提交'),
+                id: c.id,
+                text: t('创建新提交以撤销 “{title}” 的更改。', { title: c.title }),
+                ok: t('还原'),
+              })
+            }
+          />
+        </>
+      )}
+    </>
+  )
+}
+
+function CommitContextMenu({ at, close, children }) {
+  const ref = useRef()
+  React.useLayoutEffect(() => {
+    const menu = ref.current
+    const { offsetWidth: width, offsetHeight: height } = menu
+    const x = at.x + width + 8 <= innerWidth ? at.x : at.x - width
+    const y = at.y + height + 8 <= innerHeight ? at.y : at.y - height
+    menu.style.left = Math.max(8, x) + 'px'
+    menu.style.top = Math.max(8, y) + 'px'
+    menu.querySelector('button:enabled')?.focus({ preventScroll: true })
+  }, [at])
+
+  useEffect(() => {
+    function outside(e) {
+      if (!ref.current?.contains(e.target)) close()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    window.addEventListener('resize', close)
+    window.addEventListener('blur', close)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('blur', close)
+    }
+  }, [close])
+
+  function key(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      at.anchor.focus({ preventScroll: true })
+      close()
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const items = [...ref.current.querySelectorAll('button:enabled')]
+      const next = items.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)
+      items[(next + items.length) % items.length].focus()
+    }
+  }
+
+  return (
+    <div
+      ref={ref}
+      className="menu commit-menu"
+      role="group"
+      aria-label={t('更多提交操作')}
+      onKeyDown={key}
+      onClick={(e) => {
+        if (e.target.closest('button:enabled')) close()
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
 function Detail({ c, select, hide }) {
-  const { repo: r, dialog, setDiff, compare } = useApp()
+  const { repo: r, setDiff } = useApp()
   const { data, error } = useData('details', c ? { dir: r.dir, id: c.id } : null)
   const tree = useFileTree()
   const flat = tree.flat
@@ -127,58 +240,7 @@ function Detail({ c, select, hide }) {
         <span className="grow" />
         {c && (
           <Pop className="icon" align="right" label={t('更多提交操作')} trigger={<Ellipsis size={18} />}>
-            <Item
-              icon={GitBranchPlus}
-              label={t('从此提交新建分支')}
-              onClick={() => dialog({ op: 'branch', id: c.id, title: t('新建分支') })}
-            />
-            {c.id !== r.head && (
-              <Item
-                icon={GitCompareArrows}
-                label={t('与 HEAD 比较')}
-                onClick={() => compare(r.head, c.id)}
-              />
-            )}
-            <Item
-              icon={Tag}
-              label={t('创建标签')}
-              onClick={() => dialog({ op: 'tag', id: c.id, title: t('创建标签') })}
-            />
-            {c.parents.length < 2 && (
-              <>
-                <hr />
-                <Item
-                  icon={Cherry}
-                  label={t('拣选到当前分支')}
-                  disabled={c.id === r.head}
-                  onClick={() =>
-                    dialog({
-                      op: 'pick',
-                      title: t('拣选提交'),
-                      id: c.id,
-                      text: t('将 “{title}” 的更改应用到 {branch} 并创建提交。', {
-                        title: c.title,
-                        branch: r.current,
-                      }),
-                      ok: t('拣选'),
-                    })
-                  }
-                />
-                <Item
-                  icon={Undo2}
-                  label={t('还原此提交')}
-                  onClick={() =>
-                    dialog({
-                      op: 'revert',
-                      title: t('还原提交'),
-                      id: c.id,
-                      text: t('创建新提交以撤销 “{title}” 的更改。', { title: c.title }),
-                      ok: t('还原'),
-                    })
-                  }
-                />
-              </>
-            )}
+            <CommitActions c={c} />
           </Pop>
         )}
         <IconButton icon={PanelRight} label={t('收起提交详情')} onClick={hide} />
@@ -273,6 +335,20 @@ export default function History() {
   const [limit, setLimit] = useState(250),
     [selected, setSelected] = useState(''),
     [hidden, setHidden] = useState(false)
+  const [menu, setMenu] = useState(null)
+  const closeMenu = React.useCallback(() => setMenu(null), [])
+  function openMenu(e, id) {
+    e.preventDefault()
+    const anchor = e.currentTarget
+    let { clientX: x, clientY: y } = e
+    if (!x && !y) {
+      const rect = anchor.querySelector('.subject').getBoundingClientRect()
+      x = rect.left
+      y = rect.bottom
+    }
+    setSelected(id)
+    setMenu({ id, x, y, anchor })
+  }
   const search = useRef(),
     scroll = useRef()
   const filtered = !!q || noMerge
@@ -312,6 +388,7 @@ export default function History() {
     scroll.current.scrollTop = 0
     setSelected('')
   }, [q, noMerge, mine])
+  useEffect(closeMenu, [closeMenu, result, revision, d, diff])
   function select(id) {
     const index = list.findIndex((c) => c.id === id)
     if (index === -1) {
@@ -438,7 +515,7 @@ export default function History() {
             <span className="short-hash">{t('哈希')}</span>
             <span>{t('时间')}</span>
           </div>
-          <div className="history-scroll" ref={scroll}>
+          <div className="history-scroll" ref={scroll} onScroll={menu ? closeMenu : undefined}>
             {error ? (
               <div className="empty danger">{error}</div>
             ) : !list.length ? (
@@ -470,6 +547,7 @@ export default function History() {
                     onClick={(e) =>
                       e.shiftKey && current?.id !== c.id ? compare(current.id, c.id) : setSelected(c.id)
                     }
+                    onContextMenu={(e) => openMenu(e, c.id)}
                     onDoubleClick={() => setHidden(false)}
                   >
                     <Graph
@@ -510,6 +588,11 @@ export default function History() {
           </div>
         </div>
       </section>
+      {menu && menu.id === current?.id && (
+        <CommitContextMenu at={menu} close={closeMenu}>
+          <CommitActions c={current} />
+        </CommitContextMenu>
+      )}
       {!hidden && <Detail c={current} select={select} hide={() => setHidden(true)} />}
     </>
   )
