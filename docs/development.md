@@ -1,19 +1,33 @@
 # GitDeck 开发指南
 
-## 构建
+## 日常开发
 
-建议使用 Node.js 22.14 或更高版本和 Git。首次在项目根目录执行 `npm ci`。macOS 可双击「安装 GitDeck 扩展.command」定位加载目录，或双击「构建 Chrome 扩展.command」生成离线包。检测到 Go 后，脚本还会生成并测试正式商店包。
+首次准备 Node.js 22.14 或更高版本、Git 和 Go 1.25+。构建脚本优先使用 PATH 中的 Go，也支持项目内的 `.tools/go/bin/go`（Windows 为 `go.exe`）。首次检出或依赖锁文件变更后运行 `npm ci`。
+
+在项目根目录执行一条命令即可生成开发版扩展和本机助手。
+
+```sh
+npm run dev
+```
+
+- **扩展**　首次在 `chrome://extensions` 开启开发者模式，选择「加载已解压的扩展程序」并打开 `dist-extension/`。以后在同一位置点击「重新加载」，再打开 GitDeck。
+- **助手**　首次安装或修改助手后，关闭 GitDeck 标签页，运行 `./dist-helper/GitDeck-Setup --install`。Windows PowerShell 使用 `.\dist-helper\GitDeck-Setup.exe --install`。首次使用也可以在扩展中点击「初始化助手」，下载的 ZIP 包含同一个程序。
+- **只改界面**　依然用 `npm run dev`，然后重新加载扩展即可。构建不会自动安装或替换已注册的助手。
+
+这是一次性构建，只编译当前系统和处理器的助手。开发版沿用原有离线版 ID，与商店版分开注册。首次编译时 Go 可能需要下载依赖。
+
+## 其他构建命令
 
 | 命令 | 产物和用途 |
 | --- | --- |
-| `npm run build:extension` | 生成 `dist-extension/`，用于本地加载 |
-| `npm run build` | 生成本地加载目录和 `GitDeck-Chrome.zip`，内含六份助手 |
-| `npm run build:draft` | 生成 `GitDeck-Store-Draft.zip`，首次创建商店商品时获取 ID，勿提交审核 |
-| `npm run build:store` | 生成 `GitDeck-Store.zip` 和单独发布的商店助手，需要 Go 1.25+ |
-| `npm run test:store` | 检查正式包与六份助手的 ID、下载地址和摘要，在 macOS/Linux 临时目录验证注册、握手和卸载 |
-| `npm run build:helpers` | 从 `native/` 重建 `helper/packages/` 中的离线助手和校验清单，需要 Go 1.25+ |
+| `npm run build` | 生成离线版 `dist-extension/` 和 `GitDeck-Chrome.zip`，内含六份助手 |
+| `npm run build:extension` | 构建包含六份助手的离线版目录，跳过扩展 ZIP 打包 |
+| `npm run build:helpers` | 仅编译六份离线版助手到 `dist-helper/offline/` |
+| `npm run build:store` | 生成 `GitDeck-Store.zip` 和 `release/v版本号/` 下的六份商店助手及校验清单 |
+| `npm run test:store` | 构建商店包后检查 ID、下载地址、摘要，在 macOS/Linux 临时目录验证注册、握手和卸载 |
+| `npm run build:draft` | 仅在新建商店商品、需要获取 ID 时使用，已有商品无需执行 |
 
-商店 ID 与发布仓库配置在 [scripts/store.json](../scripts/store.json)。本地构建不会修改当前用户的助手注册或上传文件。向 GitHub 推送与清单版本匹配的 `v*` 标签会触发 [Release 工作流](../.github/workflows/release.yml)，发布助手与商店 ZIP。修改助手、协议、开发公钥、版本或示例数据后，先重建离线助手。构建会核对版本、来源、平台和文件摘要。详细步骤见 [Chrome 网上应用店上架指南](chrome-web-store.md) 和 [隐私政策草稿](privacy.md)。
+扩展和助手均从当前源码构建。构建输出由 Git 忽略，发布文件由 GitHub Releases 管理。推送与扩展版本匹配的 `v*` 标签会触发 [Release 工作流](../.github/workflows/release.yml)。商店 ID 与发布仓库配置见 [scripts/store.json](../scripts/store.json)，发布步骤见 [上架指南](chrome-web-store.md)。
 
 ## 架构
 
@@ -24,12 +38,14 @@
 
 | 发行方式 | 助手注册名 | 安装目录 | 示例仓库和最近记录 |
 | --- | --- | --- | --- |
-| 离线 | `com.gitdeck.helper` | `~/.gitdeck/native-go` | `~/.gitdeck/extension` |
+| 开发与离线 | `com.gitdeck.helper` | `~/.gitdeck/native-go` | `~/.gitdeck/extension` |
 | 商店 | `com.gitdeck.helper.store` | `~/.gitdeck/native-go-store` | `~/.gitdeck/extension-store` |
 
 macOS 注册文件在 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`，Linux 默认在 `~/.config/google-chrome/NativeMessagingHosts`。Windows 使用 `HKCU\Software\Google\Chrome\NativeMessagingHosts` 下的对应注册名。
 
-## 开发与测试
+## 测试
+
+如果使用项目内的 Go，在以下命令之前先执行 `export PATH="$PWD/.tools/go/bin:$PATH"`，让终端也能找到 `go`。
 
 界面文案使用简体中文作为键，通过 `t()` 查找 `src/locales` 中的译文。动态内容使用具名占位符，例如 `{branch}`。商店元数据在 `extension/_locales` 中维护。
 
@@ -40,4 +56,4 @@ npm test
 npm run test:extension
 ```
 
-`npm test` 校验译文、消息协议和使用实际 Go 助手的 Git 操作。macOS/Linux 的浏览器测试使用临时 Chromium 配置和本地裸仓库，覆盖助手下载、安装、授权指引、自动重连、仓库操作、多标签页、分块和卸载。
+`npm test` 先编译本机助手，再校验译文、消息协议和使用实际 Go 助手的 Git 操作。macOS/Linux 的浏览器测试使用临时 Chromium 配置和本地裸仓库，覆盖助手下载、安装、授权指引、自动重连、仓库操作、多标签页、分块和卸载。

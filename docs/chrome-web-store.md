@@ -95,4 +95,4 @@ git push origin refs/tags/v1.0.0
 
 在[分发设置](https://developer.chrome.com/docs/webstore/cws-dashboard-distribution)中选择范围。建议先选择 Private，添加受信任的测试用户。Unlisted 允许知道链接的人访问，Public 可公开检索。按[发布流程](https://developer.chrome.com/docs/webstore/publish)提交审核，可关闭审核通过后自动发布的选项，待验证后手动发布。更改分发范围时按后台要求重新提交。
 
-后续更新沿用同一商品 ID，按[打包要求](https://developer.chrome.com/docs/webstore/prepare)递增 `extension/manifest.json` 版本，从第 1 步开始重新构建、发布对应标签和替换商品包。保留旧版下载地址。同步更新离线包时先运行 `npm run build:helpers`，再运行 `npm run build`。
+后续更新沿用同一商品 ID，按[打包要求](https://developer.chrome.com/docs/webstore/prepare)递增 `extension/manifest.json` 版本，从第 1 步开始重新构建、发布对应标签和替换商品包。保留旧版下载地址。同步更新离线包时运行 `npm run build`，脚本会自动编译离线助手。

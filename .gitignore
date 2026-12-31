@@ -1,9 +1,34 @@
+# Dependencies and local build tools
 node_modules/
-.DS_Store
+.tools/
+
+# Generated extensions, installers and release archives
+/dist/
+/dist-*/
+/release/
+/helper/packages/
+/GitDeck-*.zip
+/GitDeck-Setup
+/GitDeck-Setup.exe
+/GitDeck.app/
+/native/helper
+/native/helper.exe
+/native/*.test
+/native/*.test.exe
+
+# Test output, logs and local settings
+/coverage/
+/test-results/
+/playwright-report/
 *.log
-dist-extension/
-dist-store/
-dist-draft/
-release/
-GitDeck-Chrome.zip
-GitDeck-Store*.zip
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.crx

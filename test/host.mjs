@@ -10,7 +10,6 @@ import { unzipSync } from 'fflate'
 import { frame, readMessages } from './framing.mjs'
 import { origin, version } from '../scripts/identity.mjs'
 import { PROTOCOL } from '../extension/protocol.js'
-import bundle from '../helper/packages/index.json' with { type: 'json' }
 
 export async function run(cwd, args) {
   return (
@@ -24,13 +23,14 @@ export async function run(cwd, args) {
 export async function executable(t) {
   const home = await mkdtemp(join(tmpdir(), 'gitdeck-host-'))
   t.after(() => rm(home, { recursive: true, force: true }))
+  const bundle = JSON.parse(await readFile('dist-helper/index.json', 'utf8'))
   const pkg = bundle.packages.find(
     (p) =>
       p.platform === ({ win32: 'windows' }[process.platform] || process.platform) &&
       p.arch === (process.arch === 'x64' ? 'amd64' : process.arch)
   )
   assert.ok(pkg, 'Missing native build')
-  const archive = await readFile(join('helper/packages', pkg.file))
+  const archive = await readFile(join('dist-helper', pkg.file))
   assert.equal(createHash('sha256').update(archive).digest('hex'), pkg.sha256)
   const path = join(home, pkg.executable)
   await writeFile(path, unzipSync(archive)[pkg.executable], { mode: 0o700 })

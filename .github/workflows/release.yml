@@ -37,7 +37,6 @@ jobs:
       - name: Run native and Git regression tests
         run: |
           (cd native && go vet ./... && go test ./...)
-          npm run build:helpers
           npm test
       - name: Build and verify paired extension and native installers
         run: |

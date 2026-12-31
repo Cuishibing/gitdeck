@@ -4,12 +4,12 @@ import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { zipSync } from 'fflate'
 import { devHost, extensionId, origin, storeHost, version } from './identity.mjs'
-import { PROTOCOL } from '../extension/protocol.js'
 import distribution from './store.json' with { type: 'json' }
 import manifest from '../extension/manifest.json' with { type: 'json' }
-import offline from '../helper/packages/index.json' with { type: 'json' }
+import { allTargets, buildHelpers, localTarget } from './build-helpers.mjs'
 
 const args = process.argv.slice(2)
+const local = args[0] === '--dev'
 const store = args[0] === '--store'
 const draft = args[0] === '--draft'
 const host = store || draft ? storeHost : devHost
@@ -21,36 +21,28 @@ if (store && args.length > 1 && (args.length !== 2 || args[1] !== id))
 if (!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(distribution.repository))
   throw Error('无效的 GitHub Release 仓库名。')
 const tag = 'v' + version
-const packagesDir = store ? resolve('release', tag) : resolve('helper/packages')
+const packagesDir = store
+  ? resolve('release', tag)
+  : resolve(local ? 'dist-helper' : 'dist-helper/offline')
 const outDir = resolve(store ? 'dist-store' : draft ? 'dist-draft' : 'dist-extension')
 const sourceOrigin = 'chrome-extension://' + id + '/'
 
-if (store) {
-  const { buildHelpers } = await import('./build-helpers.mjs')
-  await buildHelpers(packagesDir, sourceOrigin, host)
-}
-const bundle = store ? JSON.parse(await readFile(join(packagesDir, 'index.json'), 'utf8')) : offline
-if (
-  bundle.origin !== sourceOrigin ||
-  bundle.version !== version ||
-  bundle.host !== (draft ? devHost : host) ||
-  bundle.protocol !== PROTOCOL
-)
-  throw Error('助手版本与扩展不匹配，请运行 npm run build:helpers')
-const targets = new Set(
-  ['darwin', 'windows', 'linux'].flatMap((os) => ['amd64', 'arm64'].map((arch) => os + '-' + arch))
-)
-for (const entry of bundle.packages) {
-  const target = entry.platform + '-' + entry.arch
-  if (!targets.delete(target) || entry.file !== 'GitDeck-Setup-' + target + '.zip')
-    throw Error('无效的助手包 ' + entry.file)
-  const bytes = await readFile(join(packagesDir, entry.file))
-  if (createHash('sha256').update(bytes).digest('hex') !== entry.sha256)
-    throw Error('助手文件校验失败 ' + entry.file)
+// A draft only reserves a new Web Store ID. All usable builds compile their
+// own helpers from this checkout so no previously built package is required.
+const packages = draft
+  ? allTargets
+  : (await buildHelpers(packagesDir, sourceOrigin, host, { local })).packages
+const targets = new Set((local ? [localTarget()] : allTargets).map((t) => t.file))
+for (const { file, sha256 } of packages) {
+  if (!targets.delete(file)) throw Error('无效的助手包 ' + file)
+  if (draft) continue
+  const bytes = await readFile(join(packagesDir, file))
+  if (createHash('sha256').update(bytes).digest('hex') !== sha256)
+    throw Error('助手文件校验失败 ' + file)
 }
 if (targets.size) throw Error('缺少助手包 ' + [...targets].join(', '))
 if (store) {
-  const sums = bundle.packages.map(({ sha256, file }) => sha256 + '  ' + file).join('\n')
+  const sums = packages.map(({ sha256, file }) => sha256 + '  ' + file).join('\n')
   await writeFile(join(packagesDir, 'SHA256SUMS'), sums + '\n')
 }
 
@@ -68,12 +60,12 @@ if (draft) {
 const helpers = {
   version,
   downloadBase,
-  packages: bundle.packages.map(({ file, platform, arch, executable, sha256 }) => ({
+  packages: packages.map(({ file, platform, arch, executable, sha256 }) => ({
     file,
     platform,
     arch,
     executable,
-    sha256: draft ? undefined : sha256,
+    sha256,
   })),
 }
 await build({
@@ -98,9 +90,13 @@ await writeFile(
 await writeFile(join(outDir, 'manifest.json'), JSON.stringify(config, null, 2) + '\n')
 if (!store && !draft) {
   await mkdir(join(outDir, 'helpers'))
-  for (const { file } of bundle.packages)
-    await cp(join(packagesDir, file), join(outDir, 'helpers', file))
+  for (const { file } of packages) await cp(join(packagesDir, file), join(outDir, 'helpers', file))
   console.log('本地扩展', origin, '\n加载目录', outDir)
+  if (local) {
+    console.log('开发助手', join(packagesDir, packages[0].executable))
+    console.log('首次使用或更新助手时，关闭 GitDeck 标签页后运行该安装程序。')
+    console.log('在 chrome://extensions 加载或重新加载 dist-extension。')
+  }
 }
 
 if (store || draft || args.includes('--zip')) {
