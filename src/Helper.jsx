@@ -223,7 +223,7 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
                         className="primary"
                         href={
                           bundle.downloadBase
-                            ? bundle.downloadBase.replace('{id}', chrome.runtime.id) + entry.file
+                            ? bundle.downloadBase + entry.file
                             : chrome.runtime.getURL('helpers/' + entry.file)
                         }
                         download={bundle.downloadBase ? undefined : entry.file}

@@ -1,4 +1,4 @@
-import { HOST } from './host.js' // Generated for the distribution channel.
+import { HOST, EXPECTED_ID } from './host.js' // Generated for the distribution channel.
 import { CHANNEL, PROTOCOL, METHODS, MAX_REQUEST } from './protocol.js'
 
 const pageUrl = chrome.runtime.getURL('index.html')
@@ -43,6 +43,8 @@ function send(req) {
   }
 }
 function connect() {
+  if (EXPECTED_ID && chrome.runtime.id !== EXPECTED_ID)
+    return stop('扩展 ID 与助手不匹配，请检查安装的版本。')
   const port = chrome.runtime.connectNative(HOST)
   native = port
   handshakeTimer = setTimeout(() => stop('本地助手启动超时。'), 15000)

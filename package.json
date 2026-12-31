@@ -13,7 +13,8 @@
     "test": "node --test test/*.test.mjs",
     "test:extension": "npm run build && node test/browser.mjs",
     "test:browser": "npm run test:extension",
-    "test:helper": "npm run test:extension"
+    "test:helper": "npm run test:extension",
+    "test:store": "node --test test/store.mjs"
   },
   "engines": {
     "node": ">=20.19"

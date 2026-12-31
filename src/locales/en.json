@@ -256,5 +256,6 @@
   "仅在确认来源可信且文件未被篡改后继续。若提示含恶意软件或文件已损坏，请停止安装。": "Continue only if you trust the source and know the file hasn’t been modified. Stop if macOS reports malware or a damaged file.",
   "尝试打开后的一小时内，进入「系统设置 → 隐私与安全性」，在「安全性」下找到 GitDeck-Setup，点击「仍要打开」，按提示验证身份并确认。": "Within an hour of trying to open the file, go to System Settings → Privacy & Security. Under Security, find GitDeck-Setup, click Open Anyway, then authenticate and confirm.",
   "查看 Apple 官方说明": "Read Apple’s guidance",
-  "请先安装 Git。助手从 GitHub Releases 下载，仅为当前用户注册，无需 Node.js 或 Go。": "Install Git first. The helper downloads from GitHub Releases and registers for your user account only. No Node.js or Go installation is needed."
+  "请先安装 Git。助手从 GitHub Releases 下载，仅为当前用户注册，无需 Node.js 或 Go。": "Install Git first. The helper downloads from GitHub Releases and registers for your user account only. No Node.js or Go installation is needed.",
+  "扩展 ID 与助手不匹配，请检查安装的版本。": "The extension ID does not match the helper. Check which version you installed."
 }

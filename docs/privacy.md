@@ -26,3 +26,35 @@ GitDeck 帮助你在本机管理 Git 仓库。它无需 GitDeck 账号，不接�
 ## 联系方式
 
 如有隐私问题，可通过 Chrome 网上应用店 GitDeck 商品页所列的开发者支持邮箱联系开发者。请勿在问题描述中附带私钥、密码、访问令牌或未经授权的代码。
+
+---
+
+# GitDeck Privacy Policy
+
+This policy covers the GitDeck Chrome extension and its companion native helper.
+
+## Data and purpose
+
+GitDeck manages local Git repositories. No GitDeck account is required. GitDeck uses no advertising, analytics or telemetry services. It does not sell user data or send your source code, commit history or local paths to the developer.
+
+The local helper reads directory names and repository paths to let you browse and open projects. GitDeck may reopen your most recent project and creates a sample repository on first use. To display history, compare files and carry out Git operations, it processes file contents, diffs, commit messages, author names and email addresses, branches, tags and remote configuration. Operations such as staging, committing and merging modify the selected repository at your direction.
+
+Chrome reports the operating system and processor architecture so the setup screen can suggest an installer. The extension uses nativeMessaging to communicate with the helper, which invokes system Git. GitDeck does not read your browsing history or the content of web pages.
+
+## Network connections
+
+When you select Download Helper in the store edition, your browser requests the selected file from GitHub Releases. GitHub and its delivery providers receive ordinary download information including your IP address, browser information and the requested file name. The offline edition includes the installer locally. Following the Apple support link opens Apple's website. These services apply their own privacy policies.
+
+Fetch, pull and push use the Git remotes you configure. A push can send code, commits, branch names and author information to your remote provider. Authentication uses your local Git, SSH or credential helper. GitDeck does not keep separate copies of Git passwords or private keys. Hooks, filters and other programs in your Git configuration can also access files and the network. Only open repositories you trust.
+
+## Retention and removal
+
+Chrome stores preferences such as language and theme locally. Draft commit messages use tab session storage. Clear extension storage to remove preferences and end the tab session to remove drafts.
+
+The helper retains up to 15 recent repository paths in `recent.json` and the sample repository in `orbit-web`. The default location is `~/.gitdeck/extension-store` or `~/.gitdeck/extension` for offline installations, unless you set `GITDECK_HOME`. After closing GitDeck you can delete the recent file or remove the sample after backing up any work you wish to keep. Repository owners control the retention of commits in their own local and remote repositories.
+
+Remove GitDeck in Chrome and run the extracted installer with `--uninstall` to remove the native helper separately. Uninstalling preserves repositories and recent paths.
+
+## Contact
+
+For privacy questions, contact the developer using the support email on the GitDeck Chrome Web Store listing. Do not send credentials, private keys, access tokens or confidential code.

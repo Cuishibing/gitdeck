@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { zipSync } from 'fflate'
 import { devHost, extensionId, origin, storeHost, version } from './identity.mjs'
 import { PROTOCOL } from '../extension/protocol.js'
+import distribution from './store.json' with { type: 'json' }
 import manifest from '../extension/manifest.json' with { type: 'json' }
 import offline from '../helper/packages/index.json' with { type: 'json' }
 
@@ -12,11 +13,14 @@ const args = process.argv.slice(2)
 const store = args[0] === '--store'
 const draft = args[0] === '--draft'
 const host = store || draft ? storeHost : devHost
-const id = store ? args[1] : extensionId
-if (store && !/^[a-p]{32}$/.test(id || ''))
-  throw Error('请传入开发者后台的 32 位商品 ID。用法 npm run build:store -- <ID>')
-if (store && id === extensionId) throw Error('请使用商店分配的商品 ID，不能使用本地开发 ID。')
-const tag = 'helper-v' + version + '-' + (draft ? '{id}' : id)
+const id = store ? distribution.extensionId : extensionId
+if (store && (!/^[a-p]{32}$/.test(id) || id === extensionId))
+  throw Error('请检查 scripts/store.json 中的商店扩展 ID。')
+if (store && args.length > 1 && (args.length !== 2 || args[1] !== id))
+  throw Error('传入的 ID 与 scripts/store.json 中绑定的商品不一致。')
+if (!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(distribution.repository))
+  throw Error('无效的 GitHub Release 仓库名。')
+const tag = 'v' + version
 const packagesDir = store ? resolve('release', tag) : resolve('helper/packages')
 const outDir = resolve(store ? 'dist-store' : draft ? 'dist-draft' : 'dist-extension')
 const sourceOrigin = 'chrome-extension://' + id + '/'
@@ -45,6 +49,10 @@ for (const entry of bundle.packages) {
     throw Error('助手文件校验失败 ' + entry.file)
 }
 if (targets.size) throw Error('缺少助手包 ' + [...targets].join(', '))
+if (store) {
+  const sums = bundle.packages.map(({ sha256, file }) => sha256 + '  ' + file).join('\n')
+  await writeFile(join(packagesDir, 'SHA256SUMS'), sums + '\n')
+}
 
 // Store uploads contain only extension code. Bind the helper to the actual
 // dashboard ID, never to the development key or to an arbitrary caller.
@@ -52,7 +60,7 @@ const config = { ...manifest }
 let downloadBase = ''
 if (store || draft) {
   delete config.key
-  downloadBase = 'https://github.com/Cuishibing/gitdeck/releases/download/' + tag + '/'
+  downloadBase = 'https://github.com/' + distribution.repository + '/releases/download/' + tag + '/'
 }
 if (draft) {
   config.version = '0.0.0.1'
@@ -79,7 +87,14 @@ for (const file of ['background.js', 'protocol.js', 'icon.png', '_locales']) {
     filter: (path) => !path.endsWith('.DS_Store'),
   })
 }
-await writeFile(join(outDir, 'host.js'), 'export const HOST = ' + JSON.stringify(host) + '\n')
+await writeFile(
+  join(outDir, 'host.js'),
+  'export const HOST = ' +
+    JSON.stringify(host) +
+    '\nexport const EXPECTED_ID = ' +
+    JSON.stringify(draft ? '' : id) +
+    '\n'
+)
 await writeFile(join(outDir, 'manifest.json'), JSON.stringify(config, null, 2) + '\n')
 if (!store && !draft) {
   await mkdir(join(outDir, 'helpers'))

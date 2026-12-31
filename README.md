@@ -21,17 +21,18 @@
 
 ## 构建
 
-建议使用 Node.js 22.14 或更高版本和 Git。首次在项目根目录执行 `npm ci`。macOS 可双击「安装 GitDeck 扩展.command」定位加载目录，或双击「构建 Chrome 扩展.command」生成离线包和首次上架的草稿包。
+建议使用 Node.js 22.14 或更高版本和 Git。首次在项目根目录执行 `npm ci`。macOS 可双击「安装 GitDeck 扩展.command」定位加载目录，或双击「构建 Chrome 扩展.command」生成离线包。检测到 Go 后，脚本还会生成并测试正式商店包。
 
 | 命令 | 产物和用途 |
 | --- | --- |
 | `npm run build:extension` | 生成 `dist-extension/`，用于本地加载 |
 | `npm run build` | 生成本地加载目录和 `GitDeck-Chrome.zip`，内含六份助手 |
 | `npm run build:draft` | 生成 `GitDeck-Store-Draft.zip`，首次创建商店商品时获取 ID，勿提交审核 |
-| `npm run build:store -- <商品ID>` | 生成 `GitDeck-Store.zip` 和单独发布的商店助手，需要 Go 1.25+ |
+| `npm run build:store` | 生成 `GitDeck-Store.zip` 和单独发布的商店助手，需要 Go 1.25+ |
+| `npm run test:store` | 检查正式包与六份助手的 ID、下载地址和摘要，在 macOS/Linux 临时目录验证注册、握手和卸载 |
 | `npm run build:helpers` | 从 `native/` 重建 `helper/packages/` 中的离线助手和校验清单，需要 Go 1.25+ |
 
-构建不会安装助手或上传文件。修改助手、协议、开发公钥、版本或示例数据后，先重建离线助手。构建会核对版本、来源、平台和文件摘要。详细步骤见 [Chrome 网上应用店上架指南](docs/chrome-web-store.md) 和 [隐私政策草稿](docs/privacy.md)。
+商店 ID 与发布仓库配置在 [scripts/store.json](scripts/store.json)。本地构建不会修改当前用户的助手注册或上传文件。向 GitHub 推送与清单版本匹配的 `v*` 标签会触发 [Release 工作流](.github/workflows/release.yml)，发布助手与商店 ZIP。修改助手、协议、开发公钥、版本或示例数据后，先重建离线助手。构建会核对版本、来源、平台和文件摘要。详细步骤见 [Chrome 网上应用店上架指南](docs/chrome-web-store.md) 和 [隐私政策草稿](docs/privacy.md)。
 
 ## 架构
 
