@@ -1,5 +1,5 @@
 import { HOST, EXPECTED_ID } from './host.js' // Generated for the distribution channel.
-import { CHANNEL, PROTOCOL, METHODS, MAX_REQUEST } from './protocol.js'
+import { CHANNEL, PROTOCOL, METHODS, MAX_REQUEST, FILE_METHODS, helperStatus } from './protocol.js'
 
 const pageUrl = chrome.runtime.getURL('index.html')
 const clients = new Set()
@@ -7,6 +7,7 @@ const pending = new Map()
 let native,
   nextId = 0,
   ready = false,
+  helperVersion,
   handshakeTimer
 
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: pageUrl }))
@@ -19,7 +20,7 @@ function post(client, msg) {
     /* tab was closed */
   }
 }
-function stop(reason) {
+function stop(reason, mismatch) {
   clearTimeout(handshakeTimer)
   const old = native
   native = undefined
@@ -28,13 +29,19 @@ function stop(reason) {
   for (const req of pending.values()) clearTimeout(req.timer)
   pending.clear()
   if (reason) {
-    for (const client of clients) post(client, { disconnected: reason })
+    for (const client of clients) post(client, { disconnected: reason, mismatch })
   }
 }
 function release() {
   if (!clients.size && !pending.size) stop()
 }
 function send(req) {
+  if (FILE_METHODS.includes(req.message.method) && helperStatus(helperVersion) === 'required') {
+    clearTimeout(req.timer)
+    pending.delete(req.message.id)
+    post(req.client, { id: req.id, error: '请更新本地助手以使用项目文件功能。' })
+    return
+  }
   try {
     native.postMessage(req.message)
     req.message = null
@@ -55,7 +62,12 @@ function connect() {
   port.onMessage.addListener((msg) => {
     if (native !== port) return
     if (!ready) {
-      if (!msg.hello || msg.protocol !== PROTOCOL) return stop('协议不匹配，请更新扩展和本地助手。')
+      if (!msg.hello || msg.protocol !== PROTOCOL)
+        return stop('协议不匹配，请更新扩展和本地助手。', {
+          version: msg.version,
+          protocol: msg.protocol,
+        })
+      helperVersion = msg.version
       clearTimeout(handshakeTimer)
       ready = true
       for (const req of pending.values()) send(req)

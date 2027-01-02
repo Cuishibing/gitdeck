@@ -6,14 +6,17 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { strFromU8, unzipSync } from 'fflate'
-import { PROTOCOL } from '../extension/protocol.js'
+import { reuseHelpers, fetchPackages, downloadBase } from '../scripts/helper-release.mjs'
+import { HELPER_VERSION, PROTOCOL } from '../extension/protocol.js'
 import { origin as devOrigin, storeHost, version } from '../scripts/identity.mjs'
 import distribution from '../scripts/store.json' with { type: 'json' }
 import { frame, readMessages } from './framing.mjs'
 
-const dir = join('release', 'v' + version)
+const dir = join('release', 'v' + HELPER_VERSION)
 const origin = 'chrome-extension://' + distribution.extensionId + '/'
-const bundle = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8'))
+const bundle = reuseHelpers
+  ? { packages: await fetchPackages() }
+  : JSON.parse(await readFile(join(dir, 'index.json'), 'utf8'))
 const files = unzipSync(await readFile('GitDeck-Store.zip'))
 
 test('Store ZIP and six installers refer to the same release and extension', async () => {
@@ -36,17 +39,19 @@ test('Store ZIP and six installers refer to the same release and extension', asy
   const hostScript = strFromU8(files['host.js'])
   assert.ok(hostScript.includes(JSON.stringify(distribution.extensionId)))
   assert.ok(hostScript.includes(JSON.stringify(storeHost)))
-  assert.equal(bundle.origin, origin)
-  assert.equal(bundle.protocol, PROTOCOL)
-  assert.equal(bundle.host, storeHost)
-  assert.equal(bundle.version, version)
+  if (!reuseHelpers) {
+    assert.equal(bundle.origin, origin)
+    assert.equal(bundle.protocol, PROTOCOL)
+    assert.equal(bundle.host, storeHost)
+    assert.equal(bundle.version, HELPER_VERSION)
+  }
   const code = Object.keys(files)
     .filter((name) => name.endsWith('.js'))
     .map((name) => strFromU8(files[name]))
     .join('\n')
   assert.ok(
     code.includes(
-      'https://github.com/' + distribution.repository + '/releases/download/v' + version + '/'
+      'https://github.com/' + distribution.repository + '/releases/download/v' + HELPER_VERSION + '/'
     )
   )
   const targets = new Set(
@@ -56,10 +61,17 @@ test('Store ZIP and six installers refer to the same release and extension', asy
     const target = pkg.platform + '-' + pkg.arch
     assert.ok(targets.delete(target))
     assert.equal(pkg.file, 'GitDeck-Setup-' + target + '.zip')
-    const bytes = await readFile(join(dir, pkg.file))
+    assert.ok(code.includes(pkg.file) && code.includes(pkg.sha256))
+    let bytes
+    if (reuseHelpers) {
+      const response = await fetch(downloadBase + pkg.file, { signal: AbortSignal.timeout(60000) })
+      assert.ok(response.ok, pkg.file + ' ' + response.status)
+      bytes = Buffer.from(await response.arrayBuffer())
+    } else {
+      bytes = await readFile(join(dir, pkg.file))
+    }
     assert.equal(bytes.length, pkg.size)
     assert.equal(createHash('sha256').update(bytes).digest('hex'), pkg.sha256)
-    assert.ok(code.includes(pkg.file) && code.includes(pkg.sha256))
     const executable = Buffer.from(unzipSync(bytes)[pkg.executable])
     assert.ok(executable.includes(origin))
     assert.ok(executable.includes(storeHost))
@@ -72,7 +84,7 @@ test('Store ZIP and six installers refer to the same release and extension', asy
 test(
   'Store installer registers only the assigned origin and serves native requests',
   {
-    skip: !['darwin', 'linux'].includes(process.platform),
+    skip: reuseHelpers || !['darwin', 'linux'].includes(process.platform),
   },
   async (t) => {
     const home = await mkdtemp(join(tmpdir(), 'gitdeck-store-test-'))
@@ -107,8 +119,13 @@ test(
     const response = execFileSync(entry.path, [origin], { env, input })
     const packets = []
     for await (const value of readMessages([response])) packets.push(value)
-    assert.deepEqual(packets[0], { hello: true, version, protocol: PROTOCOL, engine: 'Go' })
-    assert.equal(packets[1].result.helperVersion, version)
+    assert.deepEqual(packets[0], {
+      hello: true,
+      version: HELPER_VERSION,
+      protocol: PROTOCOL,
+      engine: 'Go',
+    })
+    assert.equal(packets[1].result.helperVersion, HELPER_VERSION)
     execFileSync(installer, ['--uninstall'], { env })
     await assert.rejects(readFile(path), { code: 'ENOENT' })
     await assert.rejects(readFile(entry.path), { code: 'ENOENT' })

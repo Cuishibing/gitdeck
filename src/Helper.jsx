@@ -1,8 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, Download, Monitor, Plug, RefreshCw, ShieldCheck } from 'lucide-react'
+import {
+  Check,
+  Download,
+  Monitor,
+  Plug,
+  RefreshCw,
+  ShieldCheck,
+  AlertTriangle,
+  ArrowUpCircle,
+} from 'lucide-react'
 import { t } from './i18n'
 import { Modal, useApp } from './ui'
 import { reconnectHelper, request } from './transport'
+import { helperStatus, HELPER_VERSION, MIN_HELPER_VERSION, PROTOCOL } from '../extension/protocol.js'
 const bundle = __GITDECK_HELPERS__
 
 const systems = { darwin: 'macOS', windows: 'Windows', linux: 'Linux' }
@@ -36,69 +46,8 @@ function platformLabel({ platform, arch }) {
         : 'ARM64'
   return systems[platform] + ' · ' + cpu
 }
-function Status({ online, checking, onClick }) {
-  return (
-    <button
-      className={'row helper-status ' + (online ? 'online' : 'offline')}
-      onClick={onClick}
-      disabled={checking}
-    >
-      <i className="dot" />
-      <span>{t('本地助手')}</span>
-      <span>{checking ? t('检测中…') : online ? t('已连接') : t('未连接')}</span>
-    </button>
-  )
-}
-
-export function ConnectedHelper() {
-  const { dialog } = useApp()
-  return <Status online onClick={() => dialog({ type: 'helper' })} />
-}
-
-export function HelperDetails() {
-  const { recent, close } = useApp()
-  const [test, setTest] = useState('')
-  async function verify() {
-    setTest('pending')
-    try {
-      await request('recent')
-      setTest('ok')
-    } catch (e) {
-      setTest(e.message)
-    }
-  }
-  return (
-    <Modal title={t('本地助手')} close={close}>
-      <div className="row helper-ok">
-        <ShieldCheck size={18} />
-        {t('已连接')} · {recent.engine || 'Native Messaging'} {recent.helperVersion}
-      </div>
-      <p>{t('通过 Chrome Native Messaging 连接，无需 HTTP 服务')}</p>
-      <div className="actions">
-        {test === 'ok' ? (
-          <span className="row helper-ok">
-            <Check size={15} />
-            {t('连接正常')}
-          </span>
-        ) : (
-          test !== 'pending' && <span className="danger">{test}</span>
-        )}
-        <button className="secondary" disabled={test === 'pending'} onClick={verify}>
-          <RefreshCw size={15} />
-          {test === 'pending' ? t('检测中…') : t('检测连接')}
-        </button>
-      </div>
-    </Modal>
-  )
-}
-
-export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
-  const [setup, setSetup] = useState(false)
+function useInstaller() {
   const [choice, choose] = useState('')
-  const [waiting, setWaiting] = useState(false)
-  const [checking, setChecking] = useState(false)
-  const [failed, setFailed] = useState('')
-  const probing = useRef(false)
   const entry = bundle.packages.find((p) => p.file === choice)
   useEffect(() => {
     chrome.runtime
@@ -111,6 +60,194 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
       })
       .catch(() => {})
   }, [])
+
+  return { entry, choice, choose }
+}
+
+function DownloadPicker({ installer: { choice, choose, entry }, onChange, onDownload }) {
+  return (
+    <div className="row setup-download">
+      <Monitor size={16} />
+      <select
+        aria-label={t('操作系统与处理器')}
+        value={choice}
+        onChange={(e) => {
+          choose(e.target.value)
+          onChange?.()
+        }}
+      >
+        <option disabled value="">
+          {t('操作系统与处理器')}
+        </option>
+        {bundle.packages.map((p) => (
+          <option value={p.file} key={p.file}>
+            {platformLabel(p)}
+          </option>
+        ))}
+      </select>
+      {entry && (
+        <a
+          className="primary"
+          href={
+            bundle.downloadBase
+              ? bundle.downloadBase + entry.file
+              : chrome.runtime.getURL('helpers/' + entry.file)
+          }
+          download={bundle.downloadBase ? undefined : entry.file}
+          target={bundle.downloadBase ? '_blank' : undefined}
+          rel="noreferrer"
+          onClick={onDownload}
+        >
+          <Download size={15} />
+          {t('下载助手')}
+        </a>
+      )}
+    </div>
+  )
+}
+
+function statusText(state) {
+  return {
+    online: t('已连接'),
+    available: t('有可用更新'),
+    required: t('版本过低'),
+    offline: t('未连接'),
+    mismatch: t('协议不匹配'),
+  }[state]
+}
+function Status({ state = 'offline', version, checking, onClick }) {
+  const label = checking ? t('检测中…') : statusText(state)
+  return (
+    <button
+      className={'row helper-status ' + state}
+      title={[t('本地助手'), version, label].filter(Boolean).join(' · ')}
+      onClick={onClick}
+      disabled={checking}
+    >
+      <i className="dot" />
+      <span>{t('本地助手')}</span>
+      <span aria-live="polite">{label}</span>
+    </button>
+  )
+}
+
+export function ConnectedHelper() {
+  const { dialog, recent } = useApp()
+  return (
+    <Status
+      state={helperStatus(recent.helperVersion)}
+      version={recent.helperVersion}
+      onClick={() => dialog({ type: 'helper' })}
+    />
+  )
+}
+
+export function HelperDetails() {
+  const { recent, close, setRecent } = useApp()
+  const [test, setTest] = useState('')
+  const [update, setUpdate] = useState(false)
+  const installer = useInstaller()
+  const info = recent.helperVersion
+  const state = helperStatus(info)
+  const Icon = state === 'online' ? ShieldCheck : state === 'available' ? ArrowUpCircle : AlertTriangle
+  async function verify() {
+    setTest('pending')
+    try {
+      const fresh = await request('recent')
+      setRecent(fresh)
+      setTest('ok')
+    } catch (e) {
+      setTest(e.message)
+    }
+  }
+  return (
+    <Modal title={t('本地助手')} close={close} width={480} className="helper-details">
+      <div className={'row helper-heading ' + state}>
+        <Icon size={19} />
+        <strong>{statusText(state)}</strong>
+        <span className="grow" />
+        <span className="helper-ok">
+          {recent.engine || 'Native Messaging'} · {t('协议版本')} {PROTOCOL}
+        </span>
+      </div>
+      <p>
+        {state === 'required'
+          ? t('基础 Git 操作可用。请更新助手以使用项目文件、全局搜索和差异编辑。')
+          : state === 'available'
+            ? t('当前助手兼容所有功能，可以稍后更新。')
+            : t('通过 Chrome Native Messaging 连接，无需 HTTP 服务')}
+      </p>
+      <div className="helper-versions">
+        {[
+          [t('扩展版本'), chrome.runtime.getManifest().version],
+          [t('当前助手版本'), info],
+          [t('推荐助手版本'), HELPER_VERSION],
+          [t('最低兼容版本'), MIN_HELPER_VERSION],
+        ].map(([name, value]) => (
+          <div className="row" key={name}>
+            <span>{name}</span>
+            <code>{value || '—'}</code>
+          </div>
+        ))}
+      </div>
+      {update && state !== 'online' ? (
+        <section className="helper-upgrade">
+          <h2>{t('更新助手')}</h2>
+          <DownloadPicker installer={installer} />
+          <p>
+            {t(
+              '下载后，请保存修改并关闭所有 GitDeck 标签页。解压并运行安装程序，再打开 GitDeck 检查助手版本。'
+            )}
+          </p>
+          {installer.entry?.platform === 'darwin' && <MacHelp />}
+          {installer.entry?.platform === 'linux' && (
+            <p>{t('如果无法启动，请在文件属性中允许作为程序执行。')}</p>
+          )}
+          {installer.entry?.sha256 && (
+            <details>
+              <summary>{t('连接详情')}</summary>
+              <pre>
+                {installer.entry.file} · v{HELPER_VERSION}
+                {'\n'}SHA-256 {installer.entry.sha256}
+              </pre>
+            </details>
+          )}
+        </section>
+      ) : (
+        <div className="actions">
+          {test === 'ok' ? (
+            <span className="row helper-ok">
+              <Check size={15} />
+              {t('连接正常')}
+            </span>
+          ) : (
+            test !== 'pending' && <span className="danger">{test}</span>
+          )}
+          <button className="secondary" disabled={test === 'pending'} onClick={verify}>
+            <RefreshCw size={15} />
+            {test === 'pending' ? t('检测中…') : t('检测连接')}
+          </button>
+          {state !== 'online' && (
+            <button className="primary" onClick={() => setUpdate(true)}>
+              <Download size={15} />
+              {t('更新助手')}
+            </button>
+          )}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+export function HelperSetup({ reason, mismatch, uncertain, languageMenu, onConnected }) {
+  const newer = mismatch?.protocol > PROTOCOL
+  const [setup, setSetup] = useState(!!mismatch && !newer)
+  const installer = useInstaller()
+  const { entry } = installer
+  const [waiting, setWaiting] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [failed, setFailed] = useState('')
+  const probing = useRef(false)
   async function probe() {
     if (probing.current) return
     probing.current = true
@@ -168,14 +305,23 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
             <span className="setup-icon">
               <Plug size={22} />
             </span>
-            <h2>{setup ? t('初始化助手') : t('GitDeck 本地助手未连接')}</h2>
+            <h2>{mismatch ? t('协议不匹配') : setup ? t('初始化助手') : t('GitDeck 本地助手未连接')}</h2>
           </div>
+          {mismatch && (
+            <p className="danger">
+              {newer
+                ? t('助手协议版本较新，请更新 GitDeck 扩展后重新连接。')
+                : t('协议不匹配，请更新扩展和本地助手。')}
+            </p>
+          )}
           {uncertain && (
             <p className="danger">
               {t('连接中断时有写入操作正在执行。请重新连接并检查仓库状态，GitDeck 不会自动重试。')}
             </p>
           )}
-          {!setup ? (
+          {newer ? (
+            <div className="actions">{reconnect}</div>
+          ) : !setup ? (
             <>
               <p>
                 {t('本地助手让 GitDeck 可以读写本机仓库。首次使用需要安装一次，已有助手可以直接重连。')}
@@ -199,46 +345,14 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
               <ol className="setup-steps">
                 <li>
                   <strong>{t('下载适用于本机的助手')}</strong>
-                  <div className="row setup-download">
-                    <Monitor size={16} />
-                    <select
-                      aria-label={t('操作系统与处理器')}
-                      value={choice}
-                      onChange={(e) => {
-                        choose(e.target.value)
-                        setWaiting(false)
-                      }}
-                    >
-                      <option disabled value="">
-                        {t('操作系统与处理器')}
-                      </option>
-                      {bundle.packages.map((p) => (
-                        <option value={p.file} key={p.file}>
-                          {platformLabel(p)}
-                        </option>
-                      ))}
-                    </select>
-                    {entry && (
-                      <a
-                        className="primary"
-                        href={
-                          bundle.downloadBase
-                            ? bundle.downloadBase + entry.file
-                            : chrome.runtime.getURL('helpers/' + entry.file)
-                        }
-                        download={bundle.downloadBase ? undefined : entry.file}
-                        target={bundle.downloadBase ? '_blank' : undefined}
-                        rel="noreferrer"
-                        onClick={() => {
-                          setWaiting(true)
-                          setFailed('')
-                        }}
-                      >
-                        <Download size={15} />
-                        {t('下载助手')}
-                      </a>
-                    )}
-                  </div>
+                  <DownloadPicker
+                    installer={installer}
+                    onChange={() => setWaiting(false)}
+                    onDownload={() => {
+                      setWaiting(true)
+                      setFailed('')
+                    }}
+                  />
                 </li>
                 <li>
                   <strong>{t('解压并运行安装程序')}</strong>
@@ -284,7 +398,12 @@ export function HelperSetup({ reason, uncertain, languageMenu, onConnected }) {
       </main>
       <footer>
         <span className="grow" />
-        <Status checking={checking} onClick={start} />
+        <Status
+          state={mismatch ? 'mismatch' : 'offline'}
+          version={mismatch?.version}
+          checking={checking}
+          onClick={newer ? probe : start}
+        />
       </footer>
     </div>
   )

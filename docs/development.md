@@ -23,11 +23,18 @@ npm run dev
 | `npm run build` | 生成离线版 `dist-extension/` 和 `GitDeck-Chrome.zip`，内含六份助手 |
 | `npm run build:extension` | 构建包含六份助手的离线版目录，跳过扩展 ZIP 打包 |
 | `npm run build:helpers` | 仅编译六份离线版助手到 `dist-helper/offline/` |
-| `npm run build:store` | 生成 `GitDeck-Store.zip` 和 `release/v版本号/` 下的六份商店助手及校验清单 |
+| `npm run build:store` | 生成 `GitDeck-Store.zip`，发布新助手时另生成六份安装包和校验清单 |
 | `npm run test:store` | 构建商店包后检查 ID、下载地址、摘要，在 macOS/Linux 临时目录验证注册、握手和卸载 |
 | `npm run build:draft` | 仅在新建商店商品、需要获取 ID 时使用，已有商品无需执行 |
 
-扩展和助手均从当前源码构建。构建输出由 Git 忽略，发布文件由 GitHub Releases 管理。推送与扩展版本匹配的 `v*` 标签会触发 [Release 工作流](../.github/workflows/release.yml)。商店 ID 与发布仓库配置见 [scripts/store.json](../scripts/store.json)，发布步骤见 [上架指南](chrome-web-store.md)。
+### 助手版本管理
+
+- `extension/manifest.json` 的 `version` 控制扩展版本和 GitHub 发布标签。
+- `extension/protocol.js` 的 `HELPER_VERSION` 控制推荐助手版本、编译时写入的版本和商店下载地址。`MIN_HELPER_VERSION` 控制完整功能所需的最低版本。扩展版本 ≥ 推荐助手版本 ≥ 最低版本。
+- `PROTOCOL` 只在消息协议发生不兼容变化时递增，须与 `native/main.go` 的 `protocol` 一致。协议不兼容时停止通信。协议兼容但版本过低时，界面和后台都会限制文件相关操作，基础 Git 操作保留。
+- 开发和离线构建始终编译本地源码。仅更新扩展时，商店构建会读取已发布助手的 `index.json`，核对版本、协议、商店 ID 和六个平台的元数据。此时需要能访问对应的 GitHub Release。
+
+构建输出由 Git 忽略，发布文件由 GitHub Releases 管理。推送与扩展版本匹配的 `v*` 标签会触发 [Release 工作流](../.github/workflows/release.yml)。商店 ID 与发布仓库配置见 [scripts/store.json](../scripts/store.json)，发布步骤见 [上架指南](chrome-web-store.md)。
 
 ## 架构
 

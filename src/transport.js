@@ -7,14 +7,16 @@ let port,
 const pending = new Map()
 const repos = new Map()
 
-function fail(reason) {
+function fail(reason, mismatch) {
   if (disconnected) return
   disconnected = reason
   const uncertain = [...pending.values()].some((req) => req.write)
   for (const req of pending.values()) req.reject(Error(reason))
   pending.clear()
   repos.clear()
-  window.dispatchEvent(new CustomEvent('gitdeck-disconnected', { detail: { reason, uncertain } }))
+  window.dispatchEvent(
+    new CustomEvent('gitdeck-disconnected', { detail: { reason, uncertain, mismatch } })
+  )
 }
 
 // Reopen only the transport. Never replay an interrupted operation.
@@ -29,7 +31,7 @@ export async function reconnectHelper() {
 }
 
 function receive(message) {
-  if (message.disconnected) return fail(message.disconnected)
+  if (message.disconnected) return fail(message.disconnected, message.mismatch)
   const req = pending.get(message.id)
   if (!req) return
   try {

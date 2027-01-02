@@ -3,10 +3,17 @@ import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { zipSync } from 'fflate'
-import { devHost, extensionId, origin, storeHost, version } from './identity.mjs'
+import { devHost, extensionId, origin, storeHost } from './identity.mjs'
 import distribution from './store.json' with { type: 'json' }
 import manifest from '../extension/manifest.json' with { type: 'json' }
 import { allTargets, buildHelpers, localTarget } from './build-helpers.mjs'
+import { HELPER_VERSION } from '../extension/protocol.js'
+import {
+  helperTag as tag,
+  reuseHelpers,
+  downloadBase as releaseUrl,
+  fetchPackages,
+} from './helper-release.mjs'
 
 const args = process.argv.slice(2)
 const local = args[0] === '--dev'
@@ -20,28 +27,29 @@ if (store && args.length > 1 && (args.length !== 2 || args[1] !== id))
   throw Error('传入的 ID 与 scripts/store.json 中绑定的商品不一致。')
 if (!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(distribution.repository))
   throw Error('无效的 GitHub Release 仓库名。')
-const tag = 'v' + version
+const reuse = store && reuseHelpers
 const packagesDir = store
   ? resolve('release', tag)
   : resolve(local ? 'dist-helper' : 'dist-helper/offline')
 const outDir = resolve(store ? 'dist-store' : draft ? 'dist-draft' : 'dist-extension')
 const sourceOrigin = 'chrome-extension://' + id + '/'
 
-// A draft only reserves a new Web Store ID. All usable builds compile their
-// own helpers from this checkout so no previously built package is required.
+// Offline builds always include locally compiled installers.
 const packages = draft
   ? allTargets
-  : (await buildHelpers(packagesDir, sourceOrigin, host, { local })).packages
+  : reuse
+    ? await fetchPackages()
+    : (await buildHelpers(packagesDir, sourceOrigin, host, { local })).packages
 const targets = new Set((local ? [localTarget()] : allTargets).map((t) => t.file))
 for (const { file, sha256 } of packages) {
   if (!targets.delete(file)) throw Error('无效的助手包 ' + file)
-  if (draft) continue
+  if (draft || reuse) continue
   const bytes = await readFile(join(packagesDir, file))
   if (createHash('sha256').update(bytes).digest('hex') !== sha256)
     throw Error('助手文件校验失败 ' + file)
 }
 if (targets.size) throw Error('缺少助手包 ' + [...targets].join(', '))
-if (store) {
+if (store && !reuse) {
   const sums = packages.map(({ sha256, file }) => sha256 + '  ' + file).join('\n')
   await writeFile(join(packagesDir, 'SHA256SUMS'), sums + '\n')
 }
@@ -52,13 +60,13 @@ const config = { ...manifest }
 let downloadBase = ''
 if (store || draft) {
   delete config.key
-  downloadBase = 'https://github.com/' + distribution.repository + '/releases/download/' + tag + '/'
+  downloadBase = releaseUrl
 }
 if (draft) {
   config.version = '0.0.0.1'
 }
 const helpers = {
-  version,
+  version: HELPER_VERSION,
   downloadBase,
   packages: packages.map(({ file, platform, arch, executable, sha256 }) => ({
     file,
@@ -114,5 +122,6 @@ if (store || draft || args.includes('--zip')) {
   await writeFile(filename, zipSync(files, { level: 6, mtime: new Date(2000, 0, 1) }))
   console.log('已生成', filename)
   if (draft) console.log('仅用于首次上传获取商品 ID，请勿提交审核。')
-  if (store) console.log('请在提交审核前发布助手目录', packagesDir, '\n下载位置', downloadBase)
+  if (reuse) console.log('复用已发布助手', downloadBase)
+  else if (store) console.log('请在提交审核前发布助手目录', packagesDir, '\n下载位置', downloadBase)
 }

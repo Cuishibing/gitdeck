@@ -16,6 +16,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      reuse: ${{ steps.helpers.outputs.reuse }}
+      helper_tag: ${{ steps.helpers.outputs.helper_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +41,11 @@ jobs:
         run: |
           (cd native && go vet ./... && go test ./...)
           npm test
-      - name: Build and verify paired extension and native installers
+      - name: Determine helper release
+        id: helpers
+        run: |
+          node --input-type=module -e 'import {reuseHelpers,helperTag} from "./scripts/helper-release.mjs"; console.log("reuse="+reuseHelpers); console.log("helper_tag="+helperTag)' >> "$GITHUB_OUTPUT"
+      - name: Build and verify extension and helper metadata
         run: |
           npm run build:store
           npm run test:store
@@ -48,6 +55,7 @@ jobs:
           path: GitDeck-Store.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.helpers.outputs.reuse == 'false'
         with:
           name: GitDeck-Helpers
           path: release/
@@ -62,13 +70,23 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.build.outputs.reuse == 'false'
         with:
           name: GitDeck-Helpers
           path: release
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: GitDeck-Store
+      - name: Publish extension using existing installers
+        if: needs.build.outputs.reuse == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HELPER_TAG: ${{ needs.build.outputs.helper_tag }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "GitDeck $GITHUB_REF_NAME" --notes "Uses the native installers from $HELPER_TAG." GitDeck-Store.zip
       - name: Publish a new release from tested files
+        if: needs.build.outputs.reuse == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -79,7 +97,7 @@ jobs:
             --notes "Install the extension from the Chrome Web Store. The setup wizard selects your native helper. GitDeck-Store.zip is the matching developer upload. Verify installers against SHA256SUMS. System Git is required." \
             GitDeck-Setup-*.zip index.json SHA256SUMS ../../GitDeck-Store.zip
       - name: Verify public downloads without credentials
-        if: github.event.repository.private == false
+        if: github.event.repository.private == false && needs.build.outputs.reuse == 'false'
         run: |
           cd "release/$GITHUB_REF_NAME"
           for file in GitDeck-Setup-*.zip; do

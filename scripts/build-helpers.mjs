@@ -5,8 +5,8 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import { join, resolve } from 'node:path'
 import { zipSync } from 'fflate'
 import { tmpdir } from 'node:os'
-import { devHost, origin as devOrigin, version } from './identity.mjs'
-import { PROTOCOL } from '../extension/protocol.js'
+import { devHost, origin as devOrigin } from './identity.mjs'
+import { HELPER_VERSION as version, PROTOCOL } from '../extension/protocol.js'
 import { demoRecipe } from './sample.mjs'
 
 export const allTargets = ['darwin', 'windows', 'linux'].flatMap((platform) =>

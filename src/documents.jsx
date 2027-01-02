@@ -5,7 +5,7 @@ import { t } from './i18n'
 export const docKey = (path, id = '') => id + '\0' + path
 export const bufferText = (d) => (d?.dirty ? d.memory.buffer : d?.original)
 export const normalize = (text) => text.replaceAll('\r\n', '\n')
-export function useDocuments(repo, revision, notify, refresh, switchView) {
+export function useDocuments(repo, revision, notify, refresh, switchView, allowFiles) {
   const [tabs, setTabs] = useState([])
   const [target, setTarget] = useState(null)
   const [ref, setRef] = useState('')
@@ -25,6 +25,7 @@ export function useDocuments(repo, revision, notify, refresh, switchView) {
     setTrail({ back: [], next: [] })
   }
   function ensure(path, id = '') {
+    if (!allowFiles()) return
     const key = docKey(path, id)
     setTabs((list) =>
       list.some((d) => d.key === key) ? list : [...list, { key, path, id, memory: {} }]
@@ -32,7 +33,7 @@ export function useDocuments(repo, revision, notify, refresh, switchView) {
     return key
   }
   function open(path, id = '', line, column = 0, record = true) {
-    switchView('files')
+    if (!switchView('files')) return
     const key = ensure(path, id)
     if (current && record && (key !== current.key || line)) {
       setTrail({ back: [...trail.back.slice(-99), location(current)], next: [] })
@@ -56,7 +57,7 @@ export function useDocuments(repo, revision, notify, refresh, switchView) {
     open(path, id, line, column, false)
   }
   function show(mode) {
-    switchView('files')
+    if (!switchView('files')) return
     setPalette({ mode })
   }
   function close(d) {

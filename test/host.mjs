@@ -8,8 +8,8 @@ import { createHash } from 'node:crypto'
 import { strict as assert } from 'node:assert'
 import { unzipSync } from 'fflate'
 import { frame, readMessages } from './framing.mjs'
-import { origin, version } from '../scripts/identity.mjs'
-import { PROTOCOL } from '../extension/protocol.js'
+import { origin } from '../scripts/identity.mjs'
+import { HELPER_VERSION as version, PROTOCOL } from '../extension/protocol.js'
 
 export async function run(cwd, args) {
   return (

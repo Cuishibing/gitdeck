@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { strict as assert } from 'node:assert'
 import { run } from './host.mjs'
-import { origin } from '../scripts/identity.mjs'
+import { origin, version } from '../scripts/identity.mjs'
+import { HELPER_VERSION, MIN_HELPER_VERSION } from '../extension/protocol.js'
 
 const home = await mkdtemp(join(tmpdir(), 'gitdeck-browser-'))
 const sandbox = { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, '.config') }
@@ -85,6 +86,13 @@ try {
   await get('footer .helper-status.online').waitFor({ timeout: 25000 })
   await get('footer .helper-status').click()
   await get('.modal .helper-ok').filter({ hasText: 'Go' }).waitFor()
+  assert.deepEqual(await get('.helper-versions code').allTextContents(), [
+    version,
+    HELPER_VERSION,
+    HELPER_VERSION,
+    MIN_HELPER_VERSION,
+  ])
+  assert.equal(await btn('更新助手').count(), 0)
   await btn('检测连接').click()
   await page.getByText('连接正常').waitFor()
   await btn('关闭').click()

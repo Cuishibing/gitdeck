@@ -43,6 +43,7 @@ import { Context, useApp, request, useData, Item, Pop, Modal, IconButton, CopyBu
 import History from './History'
 import { RefSearch, matchingRefs } from './RefSearch'
 import { Changes, DiffModal, WORKTREE } from './Changes'
+import { helperStatus } from '../extension/protocol.js'
 import { HelperSetup, ConnectedHelper, HelperDetails } from './Helper'
 import { t, languages, language, setLanguage } from './i18n'
 import './style.css'
@@ -748,7 +749,12 @@ function App() {
     document.documentElement.dataset.theme = settings.theme
     document.documentElement.lang = language
   }, [settings.theme, settings.language])
-  const docs = useDocuments(repo, revision, notify, refresh, switchView)
+  function allowFiles() {
+    if (helperStatus(recent.helperVersion) !== 'required') return true
+    dialog({ type: 'helper' })
+    return false
+  }
+  const docs = useDocuments(repo, revision, notify, refresh, switchView, allowFiles)
   const [commitQuery, setCommitQuery] = useState('')
   function jumpCommit(id) {
     filter('')
@@ -781,11 +787,13 @@ function App() {
     setDiff({ left: endpoint(left), right: endpoint(right) })
   }
   function switchView(next) {
+    if (next === 'files' && !allowFiles()) return false
     setView(next)
     setCommitQuery('')
     docs.setPalette(null)
     setStash(null)
     setDiff(null)
+    return true
   }
   function filter(b) {
     switchView('history')
@@ -942,6 +950,7 @@ function App() {
         toggleSidebar,
         openRepo,
         recent,
+        setRecent,
         setDiff,
         diff,
         setStash,

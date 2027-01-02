@@ -306,5 +306,18 @@
   "正则表达式": "Regular expression",
   "全词匹配": "Whole words",
   "跳转": "Go",
-  "请更新本地助手以使用项目文件功能。": "Update the local helper to use project files."
+  "请更新本地助手以使用项目文件功能。": "Update the local helper to use project files.",
+  "有可用更新": "Update available",
+  "版本过低": "Update required",
+  "协议不匹配": "Protocol mismatch",
+  "协议版本": "Protocol",
+  "扩展版本": "Extension version",
+  "当前助手版本": "Installed helper",
+  "推荐助手版本": "Recommended helper",
+  "最低兼容版本": "Minimum compatible version",
+  "更新助手": "Update helper",
+  "基础 Git 操作可用。请更新助手以使用项目文件、全局搜索和差异编辑。": "Basic Git operations are available. Update the helper to browse files, search the project and edit diffs.",
+  "当前助手兼容所有功能，可以稍后更新。": "Your helper supports all features. You can update it later.",
+  "下载后，请保存修改并关闭所有 GitDeck 标签页。解压并运行安装程序，再打开 GitDeck 检查助手版本。": "After downloading, save your work and close all GitDeck tabs. Unzip and run the installer, then reopen GitDeck to check the helper version.",
+  "助手协议版本较新，请更新 GitDeck 扩展后重新连接。": "The helper uses a newer protocol. Update the GitDeck extension and reconnect."
 }

@@ -184,7 +184,7 @@ function Diff({ file, id, base, staged = false, comparison, options, refreshKey 
             className={editing ? 'active' : ''}
             icon={Pencil}
             onClick={() => {
-              if (!editing) docs.ensure(file.path)
+              if (!editing && !docs.ensure(file.path)) return
               setEditPath(editing ? null : file.path)
             }}
           />

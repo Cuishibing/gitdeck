@@ -1661,15 +1661,72 @@ dd .icon {
   padding: 3px 7px;
   font-size: 12px;
 }
-.helper-status.online span:last-child,
+.helper-status,
+.helper-heading {
+  --status-color: var(--accent);
+}
+.helper-status.available,
+.helper-heading.available {
+  --status-color: light-dark(#846500, #eed276);
+}
+.helper-status.required,
+.helper-heading.required {
+  --status-color: light-dark(#a44406, #ffa756);
+}
+.helper-status.offline,
+.helper-status.mismatch {
+  --status-color: var(--red);
+}
+.helper-status span:last-child,
+.helper-heading strong,
+.helper-heading svg {
+  color: var(--status-color);
+}
+.helper-status .dot {
+  background: var(--status-color);
+}
 .helper-ok {
   color: var(--accent);
 }
-.helper-status.offline span:last-child {
-  color: var(--orange);
+.helper-heading {
+  gap: 7px;
 }
-.helper-status.offline .dot {
-  background: var(--orange);
+.helper-heading .helper-ok {
+  font-size: 12px;
+  color: var(--muted);
+}
+.helper-versions {
+  background: var(--side);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 14px;
+}
+.helper-versions .row {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+.helper-versions code {
+  font-size: 13px;
+  color: var(--bright);
+}
+.helper-upgrade {
+  margin-top: 18px;
+}
+.helper-upgrade details {
+  font-size: 12px;
+  color: var(--muted);
+}
+.helper-upgrade summary {
+  cursor: pointer;
+}
+.helper-upgrade pre {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.helper-details .actions {
+  flex-wrap: wrap;
 }
 .setup-page {
   min-width: 0;
