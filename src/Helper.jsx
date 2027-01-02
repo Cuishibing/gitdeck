@@ -10,6 +10,7 @@ import {
   ArrowUpCircle,
 } from 'lucide-react'
 import { t } from './i18n'
+import { GitGuideLink } from './GitEnvironment'
 import { Modal, useApp } from './ui'
 import { reconnectHelper, request } from './transport'
 import { helperStatus, HELPER_VERSION, MIN_HELPER_VERSION, PROTOCOL } from '../extension/protocol.js'
@@ -174,7 +175,9 @@ export function HelperDetails() {
         {state === 'required'
           ? t('基础 Git 操作可用。请更新助手以使用项目文件、全局搜索和差异编辑。')
           : state === 'available'
-            ? t('当前助手兼容所有功能，可以稍后更新。')
+            ? recent.git
+              ? t('当前助手兼容所有功能，可以稍后更新。')
+              : t('请更新本地助手以检测 Git 并查看安装路径。')
             : t('通过 Chrome Native Messaging 连接，无需 HTTP 服务')}
       </p>
       <div className="helper-versions">
@@ -338,10 +341,11 @@ export function HelperSetup({ reason, mismatch, uncertain, languageMenu, onConne
               <p>
                 {bundle.downloadBase
                   ? t(
-                      '请先安装 Git。助手从 GitHub Releases 下载，仅为当前用户注册，无需 Node.js 或 Go。'
+                      '助手连接后会检测 Git。助手从 GitHub Releases 下载，仅为当前用户注册，无需 Node.js 或 Go。'
                     )
-                  : t('请先安装 Git。助手随扩展提供，仅为当前用户注册，无需 Node.js 或 Go。')}
+                  : t('助手连接后会检测 Git。助手随扩展提供，仅为当前用户注册，无需 Node.js 或 Go。')}
               </p>
+              <GitGuideLink platform={entry?.platform} />
               <ol className="setup-steps">
                 <li>
                   <strong>{t('下载适用于本机的助手')}</strong>

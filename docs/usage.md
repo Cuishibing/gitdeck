@@ -2,10 +2,24 @@
 
 ## 安装与连接
 
-1. 准备桌面版 Google Chrome 和 Git。使用离线版时，解压 `GitDeck-Chrome.zip` 到长期保留的目录，打开 `chrome://extensions`，启用「开发者模式」，点击「加载已解压的扩展程序」，选中包含 `manifest.json` 的目录。已加载过同一路径时，覆盖构建产物后点击「重新加载」。
+1. 准备桌面版 Google Chrome。使用离线版时，解压 `GitDeck-Chrome.zip` 到长期保留的目录，打开 `chrome://extensions`，启用「开发者模式」，点击「加载已解压的扩展程序」，选中包含 `manifest.json` 的目录。已加载过同一路径时，覆盖构建产物后点击「重新加载」。
 2. 点击 GitDeck 图标，再点击「初始化助手」或底栏的「本地助手 未连接」。确认页面预选的操作系统与处理器。支持 macOS、Windows 和 Linux 的 x64 与 ARM64。
 3. 点击「下载助手」。离线版内置助手，商店版从 GitHub Releases 下载。「连接详情」中可以核对 ZIP 文件名和 SHA-256。解压后运行 `GitDeck-Setup`，Windows 运行 `GitDeck-Setup.exe`。按当前用户安装即可，无需管理员权限、Node.js 或 Go。
-4. 返回 GitDeck。下载后两分钟内会自动检查连接，也可以点击「重新连接」。底栏变绿后，点击连接状态可查看助手版本和检测连接。
+4. 返回 GitDeck。下载后两分钟内会自动检查连接，也可以点击「重新连接」。助手连接成功后会自动检测本机 Git。检测通过后，GitDeck 会打开上次使用的仓库或示例仓库。
+
+### 检测 Git 环境
+
+点击底栏的 Git 版本，可以查看并复制当前使用的 Git 路径。展开「已检查的目录」可查看搜索顺序。助手依次执行 `git --version`，选用第一个返回有效版本的程序。更早检测失败的路径和其余未运行的候选路径会分开列出。
+
+助手会检查它从 Chrome 继承的 PATH 中的绝对路径和各系统的常用安装目录。未找到 Git 或检测失败时，GitDeck 会显示对应系统的安装指引。
+
+| 系统 | 额外检查的位置 | 安装方式 |
+| --- | --- | --- |
+| [macOS](https://git-scm.com/install/mac) | Homebrew、系统目录、MacPorts 和 `/usr/local/git/bin` | 在终端执行 `xcode-select --install`，已有 Homebrew 也可执行 `brew install git` |
+| [Windows](https://git-scm.com/install/windows) | Program Files 和当前用户 LocalAppData 下 Programs 中的 `Git\cmd`、`Git\bin` | 运行对应架构的 Git for Windows 安装程序，允许其他程序通过 PATH 使用 Git |
+| [Linux](https://git-scm.com/install/linux) | `/usr/local/bin`、`/usr/bin`、`/bin`、Snap 和 Linuxbrew 常用目录 | Debian / Ubuntu 可执行 `sudo apt-get install git`，Fedora 可执行 `sudo dnf install git` |
+
+安装或修复后点击「重新检测」。如果修改了 PATH，请完全退出并重新启动 Chrome。终端与从桌面启动的 Chrome 可能使用不同的 PATH，请以「已检查的目录」为准。
 
 ### 底栏的助手状态
 
@@ -14,7 +28,7 @@
 | 状态 | 可以做什么 |
 | --- | --- |
 | 绿色 · 已连接 | 正常使用。协议兼容时，较新的助手也可用。 |
-| 黄色 · 有可用更新 | 所有功能可用，可以稍后更新。 |
+| 黄色 · 有可用更新 | 现有仓库操作可用。若要查看 Git 安装路径，请将助手更新至 1.1.1 或更高版本。 |
 | 橙色 · 版本过低 | 仍可查看历史、比较差异和执行基础 Git 操作。使用项目文件、全局搜索和差异编辑前需要更新助手。 |
 | 红色 · 未连接 | 点击底栏初始化助手，已安装时可直接重新连接。 |
 | 红色 · 协议不匹配 | 按页面指引更新助手或扩展，重新连接后才能操作仓库。 |

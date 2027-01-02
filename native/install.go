@@ -5,29 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 )
-
-func configurePath() {
-	var paths []string
-	if runtime.GOOS == "windows" {
-		paths = append(paths, os.Getenv("PATH"))
-		for _, key := range []string{"ProgramFiles", "LOCALAPPDATA"} {
-			if dir := os.Getenv(key); filepath.IsAbs(dir) {
-				if key == "LOCALAPPDATA" {
-					dir = filepath.Join(dir, "Programs")
-				}
-				paths = append(paths, filepath.Join(dir, "Git", "cmd"))
-			}
-		}
-	} else {
-		paths = []string{"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", os.Getenv("PATH")}
-	}
-	os.Setenv("PATH", strings.Join(paths, string(os.PathListSeparator)))
-}
 
 // Keep both the helper executable and sample data separate for each build channel.
 func channelDir(home, name string) string {
@@ -108,9 +89,6 @@ func install(home string, uninstall bool) error {
 			}
 		}
 		return nil
-	}
-	if _, err = exec.Command("git", "--version").Output(); err != nil {
-		return fmt.Errorf("please install Git first / 请先安装 Git: %w", err)
 	}
 	exe, err := os.Executable()
 	if err != nil {

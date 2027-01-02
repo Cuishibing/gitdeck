@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { dirname, isAbsolute } from 'node:path'
 import { once } from 'node:events'
 import { frame, readMessages, responseFrames } from './framing.mjs'
 
@@ -52,4 +53,10 @@ test('Host checks protocol, methods and connection-scoped IDs', { timeout: 15000
   await assert.rejects(send('quit', { repositoryId: result.repositoryId }), /未知操作/)
   const info = await send('info', { repositoryId: result.repositoryId })
   assert.equal(info.dir, result.dir)
+  const { git } = await send('recent', { checkGit: true })
+  assert.equal(git.platform, process.platform === 'win32' ? 'windows' : process.platform)
+  assert.ok(isAbsolute(git.path))
+  assert.ok(git.directories.includes(dirname(git.path)))
+  assert.match(git.version, /^git version [0-9]+[.][0-9]+/)
+  assert.equal(info.version, git.version.split(' (')[0])
 })

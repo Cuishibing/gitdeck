@@ -103,6 +103,20 @@ try {
   }
   const sidebar = get('.sidebar-search input')
   await capture('history')
+  await btn('Git 环境').click()
+  const report = get('.git-report')
+  const gitPath = await report.locator('.git-path.chosen code').innerText()
+  assert.match(gitPath, /^\/.*\/git$/)
+  assert.equal(
+    await report.locator('a.git-guide').getAttribute('href'),
+    'https://git-scm.com/install/' + (process.platform === 'darwin' ? 'mac' : 'linux')
+  )
+  await report.locator('summary').click()
+  assert.ok((await report.locator('li code').allTextContents()).some((dir) => dir + '/git' === gitPath))
+  await btn('重新检测').click()
+  await page.getByText('检测完成').waitFor()
+  await capture('git-environment')
+  await btn('关闭').click()
   await page.setViewportSize({ width: 934, height: 928 })
   await capture('dark')
   const subject = await get('.details h3').innerText()

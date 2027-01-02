@@ -15,6 +15,9 @@ import (
 )
 
 type api struct {
+	gitMu           sync.Mutex
+	gitEnv          *gitEnvironment
+	gitDirs         []string
 	home, dir, demo string
 	mu, setup       sync.Mutex
 	recent          []string
@@ -23,7 +26,7 @@ type api struct {
 }
 
 func newAPI(dir, home string) *api {
-	a := &api{home: home, dir: dir, demo: filepath.Join(dir, "orbit-web"), registered: map[string]string{}, busy: map[string]bool{}}
+	a := &api{gitDirs: absoluteDirs(filepath.SplitList(os.Getenv("PATH"))), home: home, dir: dir, demo: filepath.Join(dir, "orbit-web"), registered: map[string]string{}, busy: map[string]bool{}}
 	raw, _ := os.ReadFile(filepath.Join(dir, "recent.json"))
 	if json.Unmarshal(raw, &a.recent) != nil || a.recent == nil {
 		a.recent = []string{}
@@ -39,7 +42,7 @@ func (a *api) open(dir string) (object, error) {
 			return nil, err
 		}
 	}
-	g := git{dir: dir}
+	g := a.repository(dir)
 	root := strings.TrimSuffix(g.run("rev-parse", "--show-toplevel"), "\n")
 	if g.err != nil {
 		return nil, g.err
@@ -89,9 +92,10 @@ func (a *api) handle(r request) (any, error) {
 	}
 	switch r.Method {
 	case "recent":
+		env := a.environment(p.CheckGit)
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		return object{"home": a.home, "demo": a.demo, "recent": slices.Clone(a.recent), "helperVersion": version, "engine": "Go"}, nil
+		return object{"git": env, "home": a.home, "demo": a.demo, "recent": slices.Clone(a.recent), "helperVersion": version, "engine": "Go"}, nil
 	case "open", "init", "browse":
 		dir := p.Dir
 		if dir == "~" || dir == "" && r.Method == "browse" {
@@ -107,7 +111,7 @@ func (a *api) handle(r request) (any, error) {
 			return a.open(dir)
 		}
 		if r.Method == "init" {
-			g := git{dir: dir}
+			g := a.repository(dir)
 			if g.run("rev-parse", "--show-toplevel") != "" {
 				return nil, errors.New("该目录已在 Git 仓库中，请直接打开。")
 			}
@@ -145,7 +149,7 @@ func (a *api) handle(r request) (any, error) {
 		defer func() { a.mu.Lock(); delete(a.busy, dir); a.mu.Unlock() }()
 	}
 	a.mu.Unlock()
-	g := git{dir: dir}
+	g := a.repository(dir)
 	switch r.Method {
 	case "projectFiles", "searchFiles", "fileHistory", "blame", "readFile", "saveFile", "external":
 		return g.files(r.Method, p)
@@ -189,7 +193,7 @@ func (a *api) ensureDemo() error {
 		return err
 	}
 	defer os.RemoveAll(temp)
-	g := git{dir: temp}
+	g := a.repository(temp)
 	g.run("init", "-b", "main")
 	g.run("config", "user.name", recipe.Author)
 	g.run("config", "user.email", "alex@orbit.dev")

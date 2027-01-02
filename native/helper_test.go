@@ -42,7 +42,7 @@ func TestRequests(t *testing.T) {
 			t.Fatalf("accepted invalid %s", r.Method)
 		}
 	}
-	g := git{dir: dir}
+	g := a.repository(dir)
 	g.run("config", "user.name", "Test")
 	g.run("config", "user.email", "test@example.invalid")
 	g.run("config", "commit.gpgsign", "false")

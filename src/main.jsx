@@ -43,6 +43,7 @@ import { Context, useApp, request, useData, Item, Pop, Modal, IconButton, CopyBu
 import History from './History'
 import { RefSearch, matchingRefs } from './RefSearch'
 import { Changes, DiffModal, WORKTREE } from './Changes'
+import { GitDetails, GitSetup, GitStatus } from './GitEnvironment'
 import { helperStatus } from '../extension/protocol.js'
 import { HelperSetup, ConnectedHelper, HelperDetails } from './Helper'
 import { t, languages, language, setLanguage } from './i18n'
@@ -582,6 +583,7 @@ function Dialog({ d }) {
   const [target, setTarget] = useState(active?.upstream?.slice(remote?.length + 1) || r?.current)
   const [error, setError] = useState('')
   if (d.type === 'open') return <RepoPicker init={d.init} />
+  if (d.type === 'git') return <GitDetails />
   if (d.type === 'helper') return <HelperDetails />
   if (d.type === 'settings')
     return (
@@ -865,8 +867,9 @@ function App() {
       await refresh()
     }
   }
-  function loadRecent(data) {
+  async function loadRecent(data) {
     setRecent(data)
+    if (data.git && !data.git.path) return
     return openRepo(data.recent[0] || data.demo, true)
   }
   function openFailed(e) {
@@ -884,7 +887,7 @@ function App() {
     request('recent').then(loadRecent).catch(openFailed)
   }, [])
   useEffect(() => {
-    if (failure) return
+    if (failure || (!repo && recent.git && !recent.git.path)) return
     const focus = () => {
       if (repo && settings.auto && !d && !busy && !diff && !document.querySelector('.menu'))
         refresh(true)
@@ -1002,7 +1005,7 @@ function App() {
             <span className="grow" />
             <ConnectedHelper />
             <i className="divider" />
-            <span>{repo.version.replace('git version', 'Git')}</span>
+            <GitStatus />
             <i className="divider" />
             <span className="row">
               <Clock3 size={13} />
@@ -1010,11 +1013,24 @@ function App() {
             </span>
           </footer>
         </div>
+      ) : recent.git && !recent.git.path ? (
+        <GitSetup
+          languageMenu={<LanguageMenu />}
+          helper={<ConnectedHelper />}
+          onReady={(data) => loadRecent(data).catch(openFailed)}
+        />
       ) : (
         <div className="loading">
           <img src="/logo.svg" width="44" />
           <h2>GitDeck</h2>
-          {recent.home ? <ConnectedHelper /> : <span className="muted">{t('正在连接本地助手…')}</span>}
+          {recent.home ? (
+            <div className="row">
+              <ConnectedHelper />
+              <GitStatus />
+            </div>
+          ) : (
+            <span className="muted">{t('正在连接本地助手…')}</span>
+          )}
           {!busy && (
             <button className="primary" onClick={() => dialog({ type: 'open' })}>
               {t('打开仓库')}

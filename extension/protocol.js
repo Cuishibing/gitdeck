@@ -1,6 +1,6 @@
 // Wire compatibility is separate from the release supplying the file APIs.
 export const PROTOCOL = 1
-export const HELPER_VERSION = '1.1.0'
+export const HELPER_VERSION = '1.1.1'
 export const MIN_HELPER_VERSION = '1.1.0'
 export const CHANNEL = 'gitdeck-v1'
 export const MAX_REQUEST = 1024 * 1024

@@ -34,7 +34,7 @@ type params struct {
 	Paths                                                    []string
 	Index                                                    *int
 	Limit                                                    int
-	Merges, Staged, IgnoreSpace, Full                        bool
+	CheckGit, Merges, Staged, IgnoreSpace, Full              bool
 }
 type request struct {
 	ID       int64
@@ -143,7 +143,7 @@ func main() {
 		os.Exit(1)
 	}
 	args := os.Args[1:]
-	configurePath()
+	os.Setenv("PATH", strings.Join(gitDirectories(), string(os.PathListSeparator)))
 	if len(args) > 0 && args[0] == origin {
 		if err = serve(os.Stdin, os.Stdout, home); err != nil {
 			fmt.Fprintln(os.Stderr, err)

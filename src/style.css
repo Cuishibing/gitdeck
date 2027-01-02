@@ -1825,3 +1825,112 @@ dd .icon {
 .mac-help a {
   text-underline-offset: 3px;
 }
+
+/* Git environment */
+.git-status {
+  font-size: inherit;
+  color: var(--muted);
+  padding: 3px 6px;
+}
+.git-status.missing,
+.git-summary.missing {
+  color: var(--red);
+}
+.git-report {
+  width: min(100%, 540px);
+}
+.git-report h2 {
+  font-size: 16px;
+}
+.git-summary {
+  color: var(--accent);
+  gap: 8px;
+  margin: 16px 0;
+}
+.git-summary strong {
+  color: inherit;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.git-install p {
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 12px 0;
+}
+.git-locations {
+  margin: 16px 0;
+}
+.git-locations h3 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.git-path,
+.git-command {
+  padding: 5px 8px 5px 12px;
+  gap: 8px;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  margin-top: 5px;
+}
+.git-path.chosen {
+  background: var(--tinted);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.git-path code,
+.git-command code,
+.git-directories code {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.git-path code {
+  flex: 1;
+}
+.git-command small {
+  flex: 1;
+}
+.git-path button,
+.git-command button {
+  flex: none;
+}
+.git-report .git-directories {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  margin: 16px 0 0;
+}
+.git-directories summary {
+  cursor: pointer;
+  font-size: 12px;
+}
+.git-directories summary svg {
+  vertical-align: middle;
+  margin: 0 6px;
+}
+.git-directories summary .count {
+  margin-left: 4px;
+}
+.git-directories ol {
+  max-height: 165px;
+  overflow: auto;
+  padding-left: 32px;
+  line-height: 1.9;
+  margin: 9px 0 0;
+  font-size: 12px;
+}
+.git-report .actions {
+  flex-wrap: wrap;
+}
+.git-guide {
+  color: var(--blue);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.git-guide:hover {
+  text-decoration: underline;
+}

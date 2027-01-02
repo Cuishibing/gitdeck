@@ -49,15 +49,20 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 // Each request uses its own command sequence. Stop at the first failure so
 // later writes cannot run on incomplete or stale results.
 type git struct {
-	dir string
-	env []string
-	err error
+	environment *gitEnvironment
+	dir         string
+	env         []string
+	err         error
 }
 
 func (g *git) run(args ...string) string      { return g.command("", false, args...) }
 func (g *git) optional(args ...string) string { return g.command("", true, args...) }
 func (g *git) command(input string, allowOne bool, args ...string) string {
 	if g.err != nil {
+		return ""
+	}
+	if g.environment.Path == "" {
+		g.err = errors.New("未找到可用的 Git，请安装后重新检测。")
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
@@ -69,7 +74,7 @@ func (g *git) command(input string, allowOne bool, args ...string) string {
 	if slices.Contains([]string{"add", "restore", "checkout", "reset", "diff", "diff-tree", "ls-files", "ls-tree", "log", "blame"}, args[0]) {
 		opts = append(opts, "--literal-pathspecs")
 	}
-	cmd := exec.CommandContext(ctx, "git", append(opts, args...)...)
+	cmd := exec.CommandContext(ctx, g.environment.Path, append(opts, args...)...)
 	cmd.Dir = g.dir
 	cmd.WaitDelay = time.Second
 	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_MERGE_AUTOEDIT=no", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
@@ -148,7 +153,7 @@ func (g *git) info(demo string) object {
 			break
 		}
 	}
-	ver, _, _ := strings.Cut(strings.TrimSpace(g.run("--version")), " (")
+	ver, _, _ := strings.Cut(g.environment.Version, " (")
 	return object{"dir": g.dir, "name": filepath.Base(g.dir), "isDemo": g.dir == demo, "head": g.head(),
 		"current": strings.TrimSpace(g.optional("symbolic-ref", "--short", "-q", "HEAD")), "version": ver,
 		"refs": refs, "changes": g.changes(), "operation": operation, "remotes": split(g.run("remote"), "\n"), "stashes": stashes}
